@@ -2,7 +2,7 @@ COMPOSE := docker compose
 export KANBOARD_ROOT ?= $(abspath ../kanboard-src)
 
 VERSION := $(shell sed -n "/function getPluginVersion/,/^    }/s/.*return '\\([^']*\\)'.*/\\1/p" Plugin.php)
-DIST := ModelContextProtocol-$(VERSION).zip
+DIST := AdvancedModelContextProtocol-$(VERSION).zip
 
 .PHONY: run down logs ps test-mysql package
 
@@ -19,7 +19,7 @@ ps:
 	@ $(COMPOSE) ps
 
 package:
-	git archive --format=zip --prefix=ModelContextProtocol/ -o $(DIST) HEAD \
+	git archive --format=zip --prefix=AdvancedModelContextProtocol/ -o $(DIST) HEAD \
 		Controller Core Locale Model Plugin.php Schema Template
 
 test-mysql:

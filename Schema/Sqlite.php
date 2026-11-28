@@ -1,6 +1,6 @@
 <?php
 
-namespace Kanboard\Plugin\ModelContextProtocol\Schema;
+namespace Kanboard\Plugin\AdvancedModelContextProtocol\Schema;
 
 require_once __DIR__ . '/../Core/McpCatalog.php';
 
@@ -18,7 +18,11 @@ function version_1($pdo)
     ');
 
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_mcp_token ON mcp_tokens (token)');
-    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_mcp_active ON mcp_tokens (is_active)');
+    // A renamed install replays this against the current table, which no
+    // longer has is_active. Creating the index then aborts the plugin load.
+    if (mcp_sqlite_column_exists($pdo, 'mcp_tokens', 'is_active')) {
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_mcp_active ON mcp_tokens (is_active)');
+    }
 }
 
 function version_2($pdo)
@@ -151,7 +155,7 @@ function mcp_backfill_write_grants($pdo, $insert)
     }
 
     foreach ($users->fetchAll(\PDO::FETCH_ASSOC) as $row) {
-        foreach (\Kanboard\Plugin\ModelContextProtocol\Core\McpCatalog::ENDPOINTS as $endpoint) {
+        foreach (\Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpCatalog::ENDPOINTS as $endpoint) {
             if ($endpoint['defaultEnabled'] === true) {
                 continue;
             }

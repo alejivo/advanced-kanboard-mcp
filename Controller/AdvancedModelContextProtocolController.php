@@ -1,22 +1,22 @@
 <?php
 declare(strict_types=1);
 
-namespace Kanboard\Plugin\ModelContextProtocol\Controller;
+namespace Kanboard\Plugin\AdvancedModelContextProtocol\Controller;
 
 use Kanboard\Controller\BaseController;
 use Kanboard\Core\Controller\AccessForbiddenException;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpAccess;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpServer;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpTokenModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpAccess;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpServer;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 use InvalidArgumentException;
 use Throwable;
 
 /**
  * Model Context Protocol Controller
  *
- * @package  Kanboard\Plugin\ModelContextProtocol\Controller
+ * @package  Kanboard\Plugin\AdvancedModelContextProtocol\Controller
  */
-class ModelContextProtocolController extends BaseController
+class AdvancedModelContextProtocolController extends BaseController
 {
     /**
      * @var array<int,string>
@@ -232,7 +232,7 @@ class ModelContextProtocolController extends BaseController
      * Kanboard 1.2.45 UrlHelper::build() appends every parameter when
      * Route::findUrl() misses. settings/integrations and
      * user/:user_id/integrations are core routes, found only when plugin
-     * is omitted. plugin=ModelContextProtocol skips them and the next
+     * is omitted. plugin=AdvancedModelContextProtocol skips them and the next
      * request looks for ConfigController inside this plugin.
      */
     private function redirectToIntegrations(string $target, int $userId): void

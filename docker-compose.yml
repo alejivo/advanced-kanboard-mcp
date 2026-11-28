@@ -44,7 +44,7 @@ services:
       - kanboard-ssl:/etc/nginx/ssl
       - type: bind
         source: .
-        target: /var/www/app/plugins/ModelContextProtocol
+        target: /var/www/app/plugins/AdvancedModelContextProtocol
         read_only: true
         bind:
           create_host_path: false

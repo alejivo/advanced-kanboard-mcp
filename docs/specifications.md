@@ -22,7 +22,7 @@ description: Kanboard, PHP, and MCP versions this plugin supports.
 
 | | |
 | --- | --- |
-| Handler | `/?controller=ModelContextProtocolController&action=handle&plugin=ModelContextProtocol` |
+| Handler | `/?controller=AdvancedModelContextProtocolController&action=handle&plugin=AdvancedModelContextProtocol` |
 | Authentication | Per-user bearer token (`Authorization: Bearer`, or `?token=` when URL tokens are allowed) |
 | Content-Type | `application/json` |
 | Method | POST for MCP operations |

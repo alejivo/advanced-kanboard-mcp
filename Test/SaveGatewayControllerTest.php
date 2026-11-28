@@ -6,8 +6,8 @@ require_once __DIR__ . '/RecordingHttpResponse.php';
 use Kanboard\Core\Controller\AccessForbiddenException;
 use Kanboard\Core\Http\Request;
 use Kanboard\Core\Security\Role;
-use Kanboard\Plugin\ModelContextProtocol\Controller\ModelContextProtocolController;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpEndpointGatewayModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Controller\AdvancedModelContextProtocolController;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpEndpointGatewayModel;
 
 class SaveGatewayControllerTest extends McpTestCase
 {
@@ -21,7 +21,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => ['get_projects'],
         ], [], 'GET');
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->saveGateway();
 
         $this->assertSame(405, $response->status);
@@ -40,7 +40,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => ['get_projects'],
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
 
         try {
             $controller->saveGateway();
@@ -62,7 +62,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => ['get_projects'],
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
 
         try {
             $controller->saveGateway();
@@ -83,7 +83,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => ['get_projects'],
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->saveGateway();
 
         $this->assertSame([], $this->grantRows($userId));
@@ -111,7 +111,7 @@ class SaveGatewayControllerTest extends McpTestCase
         ], []);
 
         try {
-            (new ModelContextProtocolController($this->container))->saveGateway();
+            (new AdvancedModelContextProtocolController($this->container))->saveGateway();
             $this->fail('Expected AccessForbiddenException for a posted user id');
         } catch (AccessForbiddenException $exception) {
             $this->assertSame([], $this->grantRows($sessionUser));
@@ -127,7 +127,7 @@ class SaveGatewayControllerTest extends McpTestCase
         ]);
 
         try {
-            (new ModelContextProtocolController($this->container))->saveGateway();
+            (new AdvancedModelContextProtocolController($this->container))->saveGateway();
             $this->fail('Expected AccessForbiddenException for a query user id');
         } catch (AccessForbiddenException $exception) {
             $this->assertSame([], $this->grantRows($sessionUser));
@@ -142,7 +142,7 @@ class SaveGatewayControllerTest extends McpTestCase
         ], []);
 
         try {
-            (new ModelContextProtocolController($this->container))->saveGateway();
+            (new AdvancedModelContextProtocolController($this->container))->saveGateway();
             $this->fail('Expected AccessForbiddenException for a non-scalar user id');
         } catch (AccessForbiddenException $exception) {
             $this->assertSame([], $this->grantRows($sessionUser));
@@ -163,7 +163,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => ['get_projects', 'not_a_tool'],
         ], []);
 
-        (new ModelContextProtocolController($this->container))->saveGateway();
+        (new AdvancedModelContextProtocolController($this->container))->saveGateway();
 
         $this->assertSame([], $this->grantRows($userId));
         $this->assertSame('Could not save MCP access', $this->flash()['failure']);
@@ -186,7 +186,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => ['get_projects'],
         ], []);
 
-        (new ModelContextProtocolController($this->container))->saveGateway();
+        (new AdvancedModelContextProtocolController($this->container))->saveGateway();
 
         $this->assertSame([], $this->grantRows($userId));
         $this->assertSame('Could not save MCP access', $this->flash()['failure']);
@@ -209,7 +209,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => ['get_projects', 'create_project', 'create_column'],
         ], []);
 
-        (new ModelContextProtocolController($this->container))->saveGateway();
+        (new AdvancedModelContextProtocolController($this->container))->saveGateway();
 
         $this->assertSame([], $this->grantRows($viewerId));
         $this->assertSame('Could not save MCP access', $this->flash()['failure']);
@@ -235,7 +235,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => ['get_projects'],
         ], []);
 
-        (new ModelContextProtocolController($this->container))->saveGateway();
+        (new AdvancedModelContextProtocolController($this->container))->saveGateway();
 
         $this->assertSame($before, $this->grantRows($otherUser));
         $stored = $this->enabledMap($sessionUser);
@@ -266,7 +266,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => $posted,
         ], []);
 
-        (new ModelContextProtocolController($this->container))->saveGateway();
+        (new AdvancedModelContextProtocolController($this->container))->saveGateway();
 
         $stored = $this->enabledMap($userId);
         $names = array_keys($stored);
@@ -304,7 +304,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'endpoints' => $posted,
         ], []);
 
-        (new ModelContextProtocolController($this->container))->saveGateway();
+        (new AdvancedModelContextProtocolController($this->container))->saveGateway();
 
         $row = $this->container['db']->table(McpEndpointGatewayModel::TABLE)
             ->eq('user_id', $userId)
@@ -327,7 +327,7 @@ class SaveGatewayControllerTest extends McpTestCase
             'target' => 'config',
         ], []);
 
-        (new ModelContextProtocolController($this->container))->saveGateway();
+        (new AdvancedModelContextProtocolController($this->container))->saveGateway();
 
         $stored = $this->enabledMap($userId);
         $this->assertSame(0, $stored['get_projects']);
@@ -355,7 +355,7 @@ class SaveGatewayControllerTest extends McpTestCase
                 'endpoints' => $endpoints,
             ], []);
 
-            (new ModelContextProtocolController($this->container))->saveGateway();
+            (new AdvancedModelContextProtocolController($this->container))->saveGateway();
 
             $this->assertSame([], $this->grantRows($userId));
             $this->assertSame('Could not save MCP access', $this->flash()['failure']);
@@ -390,7 +390,7 @@ class SaveGatewayControllerTest extends McpTestCase
         }
 
         $this->assertStringNotContainsString('plugin=', $url);
-        $this->assertStringNotContainsString('ModelContextProtocol', $url);
+        $this->assertStringNotContainsString('AdvancedModelContextProtocol', $url);
 
         return $url;
     }

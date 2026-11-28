@@ -5,7 +5,7 @@
 
 An MCP that connects autonomous agents, such as Cursor and Claude, to Kanboard. Each agent gets granular access to specific boards. Another plugin will interact with this one. The [About](docs/about.md) page explains that.
 
-Each release attaches a Kanboard plugin archive named `ModelContextProtocol-<version>.zip`.
+Each release attaches a Kanboard plugin archive named `AdvancedModelContextProtocol-<version>.zip`.
 
 ## Documentation
 
@@ -25,7 +25,7 @@ The guide is published at <https://alejivo.github.io/advanced-kanboard-mcp/>.
 
 ## Install
 
-1. Download `ModelContextProtocol-<version>.zip` from [Releases](https://github.com/alejivo/advanced-kanboard-mcp/releases) and extract `ModelContextProtocol/` into Kanboard's `plugins/` folder.
+1. Download `AdvancedModelContextProtocol-<version>.zip` from [Releases](https://github.com/alejivo/advanced-kanboard-mcp/releases) and extract `AdvancedModelContextProtocol/` into Kanboard's `plugins/` folder. Remove an existing `plugins/ModelContextProtocol` directory first, then point saved clients at the new URL. The [installation](docs/installation.md) page has the upgrade steps.
 2. Enable the plugin under **Settings → Plugins**.
 3. Each user generates their own token under **Settings → Integrations** or their profile **→ Integrations**.
 

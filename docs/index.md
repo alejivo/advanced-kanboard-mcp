@@ -33,6 +33,6 @@ Kanboard 1.2.0 or higher, PHP 7.4 or higher, and MySQL, PostgreSQL, or SQLite. D
 
 ## Project links
 
-- [Releases](https://github.com/alejivo/advanced-kanboard-mcp/releases) ship `ModelContextProtocol-<version>.zip`.
+- [Releases](https://github.com/alejivo/advanced-kanboard-mcp/releases) ship `AdvancedModelContextProtocol-<version>.zip`.
 - [Issues](https://github.com/alejivo/advanced-kanboard-mcp/issues) are the place to report problems with this fork.
 - [Changelog]({% link changelog.md %}) lists what each version changed.

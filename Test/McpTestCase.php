@@ -2,11 +2,11 @@
 
 use Kanboard\Core\Plugin\SchemaHandler;
 use Kanboard\Core\Security\Role;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpAccess;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpCatalog;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpServer;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpEndpointGatewayModel;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpTokenModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpAccess;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpCatalog;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpServer;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpEndpointGatewayModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LogLevel;
 
@@ -22,13 +22,13 @@ abstract class McpTestCase extends Base
 
         $loader = new Composer\Autoload\ClassLoader();
         $loader->addPsr4(
-            'Kanboard\\Plugin\\ModelContextProtocol\\',
+            'Kanboard\\Plugin\\AdvancedModelContextProtocol\\',
             dirname(__DIR__) . DIRECTORY_SEPARATOR
         );
         $loader->register(true);
 
         $schema = new SchemaHandler($this->container);
-        $schema->loadSchema('ModelContextProtocol');
+        $schema->loadSchema('AdvancedModelContextProtocol');
 
         $this->container['mcpTokenModel'] = function ($c) {
             return new McpTokenModel($c);
@@ -69,7 +69,7 @@ abstract class McpTestCase extends Base
     {
         $pdo = $this->container['db']->getConnection();
         $pdo->exec('DROP TABLE IF EXISTS ' . McpEndpointGatewayModel::TABLE);
-        \Kanboard\Plugin\ModelContextProtocol\Schema\version_4($pdo);
+        \Kanboard\Plugin\AdvancedModelContextProtocol\Schema\version_4($pdo);
     }
 
     /**

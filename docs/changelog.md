@@ -8,6 +8,7 @@ description: Changes in each Advanced Kanboard MCP release.
 
 ## v1.2.3
 
+- **Plugin directory.** The plugin installs as `plugins/AdvancedModelContextProtocol`. Remove `plugins/ModelContextProtocol`, then point each client at `/?controller=AdvancedModelContextProtocolController&action=handle&plugin=AdvancedModelContextProtocol`.
 - **URL tokens and comment PII.** The gateway branch includes the 1.1.4 Integrations header config, the admin disable-URL-token setting, CGI Authorization, and comment privacy fixes.
 
 ## v1.2.2

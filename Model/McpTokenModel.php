@@ -1,6 +1,6 @@
 <?php
 
-namespace Kanboard\Plugin\ModelContextProtocol\Model;
+namespace Kanboard\Plugin\AdvancedModelContextProtocol\Model;
 
 use Kanboard\Core\Base;
 
@@ -11,7 +11,7 @@ use Kanboard\Core\Base;
  * that authenticates MCP requests; it carries the user's identity and
  * grants exactly the permissions that user holds inside Kanboard.
  *
- * @package  Kanboard\Plugin\ModelContextProtocol\Model
+ * @package  Kanboard\Plugin\AdvancedModelContextProtocol\Model
  */
 class McpTokenModel extends Base
 {

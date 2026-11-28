@@ -6,19 +6,19 @@ if ($this->task->memoryCache->get('mcp_integration_forms') !== true) {
 }
 
 $generateUrl = $this->helper->url->to(
-    'ModelContextProtocolController',
+    'AdvancedModelContextProtocolController',
     'generateToken',
-    ['plugin' => 'ModelContextProtocol']
+    ['plugin' => 'AdvancedModelContextProtocol']
 );
 $saveSettingsUrl = $this->helper->url->to(
-    'ModelContextProtocolController',
+    'AdvancedModelContextProtocolController',
     'saveInstanceSettings',
-    ['plugin' => 'ModelContextProtocol']
+    ['plugin' => 'AdvancedModelContextProtocol']
 );
 $saveUrl = $this->helper->url->to(
-    'ModelContextProtocolController',
+    'AdvancedModelContextProtocolController',
     'saveGateway',
-    ['plugin' => 'ModelContextProtocol']
+    ['plugin' => 'AdvancedModelContextProtocol']
 );
 $csrfToken = $this->task->token->getReusableCSRFToken();
 $mcpTarget = $this->app->getRouterController() === 'UserViewController' ? 'user' : 'config';

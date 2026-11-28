@@ -5,8 +5,8 @@ require_once __DIR__ . '/McpTestCase.php';
 use Kanboard\Core\Security\Role;
 use Kanboard\Model\ProjectRoleRestrictionModel;
 use Kanboard\Model\ProjectUserRoleModel;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpAccess;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpCatalog;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpAccess;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpCatalog;
 
 class McpAccessTest extends McpTestCase
 {

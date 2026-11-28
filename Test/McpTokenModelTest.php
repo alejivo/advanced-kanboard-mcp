@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/McpTestCase.php';
 
-use Kanboard\Plugin\ModelContextProtocol\Model\McpTokenModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 
 class McpTokenModelTest extends McpTestCase
 {

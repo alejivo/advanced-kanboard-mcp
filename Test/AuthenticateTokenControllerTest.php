@@ -2,8 +2,8 @@
 
 require_once __DIR__ . '/McpTestCase.php';
 
-use Kanboard\Plugin\ModelContextProtocol\Controller\ModelContextProtocolController;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpTokenModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Controller\AdvancedModelContextProtocolController;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 
 class AuthenticateTokenControllerTest extends McpTestCase
 {
@@ -118,8 +118,8 @@ class AuthenticateTokenControllerTest extends McpTestCase
 
     private function authenticate(): ?int
     {
-        $controller = new ModelContextProtocolController($this->container);
-        $method = new ReflectionMethod(ModelContextProtocolController::class, 'authenticateToken');
+        $controller = new AdvancedModelContextProtocolController($this->container);
+        $method = new ReflectionMethod(AdvancedModelContextProtocolController::class, 'authenticateToken');
         $method->setAccessible(true);
 
         $userId = $method->invoke($controller);

@@ -5,7 +5,7 @@ require_once __DIR__ . '/RecordingHttpResponse.php';
 
 use Kanboard\Core\Controller\AccessForbiddenException;
 use Kanboard\Core\Http\Request;
-use Kanboard\Plugin\ModelContextProtocol\Controller\ModelContextProtocolController;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Controller\AdvancedModelContextProtocolController;
 
 class GenerateTokenControllerTest extends McpTestCase
 {
@@ -15,7 +15,7 @@ class GenerateTokenControllerTest extends McpTestCase
         $this->login($userId);
         $response = $this->bindHttp([], [], 'GET');
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->generateToken();
 
         $this->assertSame(405, $response->status);
@@ -29,7 +29,7 @@ class GenerateTokenControllerTest extends McpTestCase
         $this->login($userId);
         $this->bindHttp(['target' => 'config'], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
 
         try {
             $controller->generateToken();
@@ -49,7 +49,7 @@ class GenerateTokenControllerTest extends McpTestCase
             'target' => 'config',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
 
         try {
             $controller->generateToken();
@@ -71,7 +71,7 @@ class GenerateTokenControllerTest extends McpTestCase
             'target' => 'config',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->generateToken();
 
         $rotated = $this->container['mcpTokenModel']->takeReveal($sessionUser);
@@ -100,7 +100,7 @@ class GenerateTokenControllerTest extends McpTestCase
             'user_id' => (string) $otherUser,
         ]);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->generateToken();
 
         $rotated = $this->container['mcpTokenModel']->takeReveal($sessionUser);
@@ -145,7 +145,7 @@ class GenerateTokenControllerTest extends McpTestCase
         }
 
         $this->assertStringNotContainsString('plugin=', $url);
-        $this->assertStringNotContainsString('ModelContextProtocol', $url);
+        $this->assertStringNotContainsString('AdvancedModelContextProtocol', $url);
 
         return $url;
     }

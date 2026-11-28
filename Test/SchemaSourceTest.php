@@ -3,7 +3,7 @@
 require_once __DIR__ . '/McpTestCase.php';
 
 use Kanboard\Core\Plugin\SchemaHandler;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpTokenModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 
 class SchemaSourceTest extends McpTestCase
 {
@@ -44,19 +44,46 @@ class SchemaSourceTest extends McpTestCase
 
     public function testLoadSchemaReachesVersion4AndExistingTokenStillAuthenticates(): void
     {
-        $this->assertSame(6, \Kanboard\Plugin\ModelContextProtocol\Schema\VERSION);
-        $this->assertTrue(function_exists('\Kanboard\Plugin\ModelContextProtocol\Schema\version_6'));
+        $this->assertSame(6, \Kanboard\Plugin\AdvancedModelContextProtocol\Schema\VERSION);
+        $this->assertTrue(function_exists('\Kanboard\Plugin\AdvancedModelContextProtocol\Schema\version_6'));
 
         $schema = new SchemaHandler($this->container);
-        $this->assertSame(6, $schema->getSchemaVersion('ModelContextProtocol'));
+        $this->assertSame(6, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
 
         $userId = $this->createUser('schema-auth-user');
         $plain = $this->container['mcpTokenModel']->regenerateForUser($userId);
         $hash = $this->container['db']->table(McpTokenModel::TABLE)->eq('user_id', $userId)->findOneColumn('token');
 
-        $schema->loadSchema('ModelContextProtocol');
+        $schema->loadSchema('AdvancedModelContextProtocol');
 
+        $this->assertSame(6, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
+        $this->assertSame(
+            $hash,
+            $this->container['db']->table(McpTokenModel::TABLE)->eq('user_id', $userId)->findOneColumn('token')
+        );
+        $this->assertSame($userId, $this->container['mcpTokenModel']->authenticate($plain));
+    }
+
+    public function testRenamedPluginReplaysSchemaAndExistingTokenStillAuthenticates(): void
+    {
+        $userId = $this->createUser('schema-rename-user');
+        $plain = $this->container['mcpTokenModel']->regenerateForUser($userId);
+        $hash = $this->container['db']->table(McpTokenModel::TABLE)->eq('user_id', $userId)->findOneColumn('token');
+
+        $versions = $this->container['db']->table(SchemaHandler::TABLE_SCHEMA);
+        $this->assertTrue($versions->insert([
+            'plugin' => 'modelcontextprotocol',
+            'version' => 6,
+        ]));
+        $versions->eq('plugin', 'advancedmodelcontextprotocol')->remove();
+
+        $schema = new SchemaHandler($this->container);
         $this->assertSame(6, $schema->getSchemaVersion('ModelContextProtocol'));
+        $this->assertSame(0, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
+
+        $schema->loadSchema('AdvancedModelContextProtocol');
+
+        $this->assertSame(6, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
         $this->assertSame(
             $hash,
             $this->container['db']->table(McpTokenModel::TABLE)->eq('user_id', $userId)->findOneColumn('token')

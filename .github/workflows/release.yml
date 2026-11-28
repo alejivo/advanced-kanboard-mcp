@@ -1,6 +1,6 @@
 name: Release
 
-# A push to master publishes ModelContextProtocol-<version>.zip when
+# A push to master publishes AdvancedModelContextProtocol-<version>.zip when
 # the plugin archive changes. Documentation-only pushes do not start
 # this workflow. If Plugin.php is still the version of the latest
 # vX.Y.Z tag, the patch is increased on chore/release-<version> and

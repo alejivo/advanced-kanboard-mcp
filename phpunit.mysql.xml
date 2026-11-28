@@ -6,7 +6,7 @@
     colors="true"
     cacheResult="false">
     <testsuites>
-        <testsuite name="ModelContextProtocol">
+        <testsuite name="AdvancedModelContextProtocol">
             <directory>Test</directory>
         </testsuite>
     </testsuites>

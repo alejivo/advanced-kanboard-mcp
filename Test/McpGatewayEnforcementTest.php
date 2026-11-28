@@ -4,8 +4,8 @@ require_once __DIR__ . '/McpTestCase.php';
 
 use Kanboard\Core\Security\Role;
 use Kanboard\Model\ColumnModel;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpEndpointGatewayModel;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpTokenModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpEndpointGatewayModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 
 class McpGatewayEnforcementTest extends McpTestCase
 {
