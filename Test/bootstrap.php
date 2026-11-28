@@ -1,7 +1,7 @@
 <?php
 
 /**
- * PHPUnit bootstrap for the ModelContextProtocol plugin.
+ * PHPUnit bootstrap for the AdvancedModelContextProtocol plugin.
  *
  * Resolves a Kanboard checkout, then loads tests/units/Base.php:
  *   1. KANBOARD_ROOT environment variable
@@ -10,11 +10,11 @@
  *
  * Kanboard core and composer install are required. This plugin does not
  * vendor Kanboard. From a Kanboard 1.2.45 tree, with this plugin available
- * as plugins/ModelContextProtocol:
+ * as plugins/AdvancedModelContextProtocol:
  *
- *   vendor/bin/phpunit -c plugins/ModelContextProtocol/phpunit.xml.dist
+ *   vendor/bin/phpunit -c plugins/AdvancedModelContextProtocol/phpunit.xml.dist
  *
- * When this checkout is not already plugins/ModelContextProtocol, PLUGINS_DIR
+ * When this checkout is not already plugins/AdvancedModelContextProtocol, PLUGINS_DIR
  * is pointed at a temporary directory that symlinks this tree under that name
  * so SchemaHandler and the plugin PSR-4 prefix resolve.
  */
@@ -50,7 +50,7 @@ if ($kanboardRoot === '') {
 }
 
 if (!defined('PLUGINS_DIR')) {
-    $installed = $kanboardRoot . '/plugins/ModelContextProtocol';
+    $installed = $kanboardRoot . '/plugins/AdvancedModelContextProtocol';
     $pluginReal = realpath($pluginRoot);
     $installedReal = is_dir($installed) ? realpath($installed) : false;
 
@@ -58,11 +58,11 @@ if (!defined('PLUGINS_DIR')) {
         $stub = sys_get_temp_dir() . '/kanboard-mcp-phpunit-plugins';
         if (!is_dir($stub) && !mkdir($stub, 0777, true) && !is_dir($stub)) {
             fwrite(STDERR, "Kanboard core and composer install are required.\n");
-            fwrite(STDERR, "Could not create a PLUGINS_DIR stub for ModelContextProtocol.\n");
+            fwrite(STDERR, "Could not create a PLUGINS_DIR stub for AdvancedModelContextProtocol.\n");
             exit(1);
         }
 
-        $link = $stub . '/ModelContextProtocol';
+        $link = $stub . '/AdvancedModelContextProtocol';
         if ((is_link($link) || file_exists($link)) && realpath($link) !== $pluginReal) {
             if (is_link($link)) {
                 unlink($link);
@@ -70,7 +70,7 @@ if (!defined('PLUGINS_DIR')) {
         }
         if (!file_exists($link) && !symlink($pluginRoot, $link)) {
             fwrite(STDERR, "Kanboard core and composer install are required.\n");
-            fwrite(STDERR, "Could not symlink this plugin as ModelContextProtocol.\n");
+            fwrite(STDERR, "Could not symlink this plugin as AdvancedModelContextProtocol.\n");
             exit(1);
         }
 

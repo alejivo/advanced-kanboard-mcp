@@ -127,7 +127,7 @@ class McpServerAuthorizationTest extends McpTestCase
 
         $project = $this->container['projectModel']->getById((int) $manager['project_id']);
         $this->assertSame($managerId, (int) $project['owner_id']);
-        $access = new \Kanboard\Plugin\ModelContextProtocol\Core\McpAccess($this->container, $managerId);
+        $access = new \Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpAccess($this->container, $managerId);
         $this->assertContains((int) $manager['project_id'], $access->getVisibleProjectIds());
     }
 

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Kanboard\Plugin\ModelContextProtocol\Core;
+namespace Kanboard\Plugin\AdvancedModelContextProtocol\Core;
 
 use Kanboard\Core\Security\Role;
 use Kanboard\Model\ColumnRestrictionModel;

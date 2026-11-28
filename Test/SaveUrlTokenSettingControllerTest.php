@@ -5,8 +5,8 @@ require_once __DIR__ . '/RecordingHttpResponse.php';
 
 use Kanboard\Core\Controller\AccessForbiddenException;
 use Kanboard\Core\Http\Request;
-use Kanboard\Plugin\ModelContextProtocol\Controller\ModelContextProtocolController;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpTokenModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Controller\AdvancedModelContextProtocolController;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 
 class SaveUrlTokenSettingControllerTest extends McpTestCase
 {
@@ -15,7 +15,7 @@ class SaveUrlTokenSettingControllerTest extends McpTestCase
         $this->login($this->adminId());
         $response = $this->bindHttp([], [], 'GET');
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->saveUrlTokenSetting();
 
         $this->assertSame(405, $response->status);
@@ -28,7 +28,7 @@ class SaveUrlTokenSettingControllerTest extends McpTestCase
         $this->login($this->adminId());
         $this->bindHttp(['mcp_disable_url_token' => '1', 'target' => 'config'], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
 
         try {
             $controller->saveUrlTokenSetting();
@@ -48,7 +48,7 @@ class SaveUrlTokenSettingControllerTest extends McpTestCase
             'target' => 'user',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
 
         try {
             $controller->saveUrlTokenSetting();
@@ -69,7 +69,7 @@ class SaveUrlTokenSettingControllerTest extends McpTestCase
             'target' => 'config',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->saveUrlTokenSetting();
 
         $this->assertTrue($this->container['mcpTokenModel']->urlTokensDisabled());
@@ -114,7 +114,7 @@ class SaveUrlTokenSettingControllerTest extends McpTestCase
             'target' => 'config',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->saveUrlTokenSetting();
 
         $this->assertTrue($this->container['mcpTokenModel']->urlTokensDisabled());
@@ -144,7 +144,7 @@ class SaveUrlTokenSettingControllerTest extends McpTestCase
             'target' => 'user',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
 
         try {
             $controller->saveUrlTokenSetting();

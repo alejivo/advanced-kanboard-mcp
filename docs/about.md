@@ -23,7 +23,7 @@ The [changelog]({% link changelog.md %}) records how those controls arrived. The
 
 ## Install name
 
-Releases install as the Kanboard plugin `ModelContextProtocol`. Each archive is named `ModelContextProtocol-<version>.zip`.
+Releases install as the Kanboard plugin `AdvancedModelContextProtocol`. Each archive is named `AdvancedModelContextProtocol-<version>.zip`.
 
 This line started as a fork of the [original Kanboard MCP](https://github.com/ChristianJStarr/kanboard-mcp) by Christian Starr. A release here is not a drop-in replacement for a release of that plugin.
 

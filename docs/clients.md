@@ -12,7 +12,7 @@ Send the token as `Authorization: Bearer`. The URL must not include the token.
 {
   "mcpServers": {
     "kanboard": {
-      "url": "https://your-kanboard.com/?controller=ModelContextProtocolController&action=handle&plugin=ModelContextProtocol",
+      "url": "https://your-kanboard.com/?controller=AdvancedModelContextProtocolController&action=handle&plugin=AdvancedModelContextProtocol",
       "headers": {
         "Authorization": "Bearer YOUR_TOKEN"
       }
@@ -42,7 +42,7 @@ The plugin works with any MCP client and negotiates protocol versions up to 2025
 Some clients only accept a URL. That form puts the secret in the query string:
 
 ```
-https://your-kanboard.com/?controller=ModelContextProtocolController&action=handle&plugin=ModelContextProtocol&token=YOUR_TOKEN
+https://your-kanboard.com/?controller=AdvancedModelContextProtocolController&action=handle&plugin=AdvancedModelContextProtocol&token=YOUR_TOKEN
 ```
 
 {: .warning }

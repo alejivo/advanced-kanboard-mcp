@@ -5,8 +5,8 @@ require_once __DIR__ . '/RecordingHttpResponse.php';
 
 use Kanboard\Core\Controller\AccessForbiddenException;
 use Kanboard\Core\Http\Request;
-use Kanboard\Plugin\ModelContextProtocol\Controller\ModelContextProtocolController;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpTokenModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Controller\AdvancedModelContextProtocolController;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 
 class TokenRotationTest extends McpTestCase
 {
@@ -119,7 +119,7 @@ class TokenRotationTest extends McpTestCase
             'target' => 'config',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->saveInstanceSettings();
 
         $this->assertTrue($this->container['mcpTokenModel']->urlTokensDisabled());
@@ -138,7 +138,7 @@ class TokenRotationTest extends McpTestCase
             'target' => 'config',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->saveInstanceSettings();
 
         $this->assertTrue($this->container['mcpTokenModel']->urlTokensDisabled());
@@ -156,7 +156,7 @@ class TokenRotationTest extends McpTestCase
             'target' => 'config',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
         $controller->saveTokenRotation();
 
         $this->assertTrue($this->container['mcpTokenModel']->rotationEnabled());
@@ -184,7 +184,7 @@ class TokenRotationTest extends McpTestCase
             'target' => 'user',
         ], []);
 
-        $controller = new ModelContextProtocolController($this->container);
+        $controller = new AdvancedModelContextProtocolController($this->container);
 
         try {
             $controller->saveTokenRotation();

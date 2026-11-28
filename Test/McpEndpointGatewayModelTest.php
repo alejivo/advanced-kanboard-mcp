@@ -3,9 +3,9 @@
 require_once __DIR__ . '/McpTestCase.php';
 
 use Kanboard\Core\Security\Role;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpCatalog;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpEndpointGatewayModel;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpTokenModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpCatalog;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpEndpointGatewayModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 
 class McpEndpointGatewayModelTest extends McpTestCase
 {
@@ -90,13 +90,13 @@ class McpEndpointGatewayModelTest extends McpTestCase
             ) ENGINE=InnoDB CHARSET=utf8
         ');
 
-        $this->assertFalse(\Kanboard\Plugin\ModelContextProtocol\Schema\mcp_mysql_table_exists($pdo, 'mcp_endpoint_grants'));
-        $this->assertTrue(\Kanboard\Plugin\ModelContextProtocol\Schema\mcp_mysql_table_exists($pdo, 'mcp_endpoint_grants_v4'));
+        $this->assertFalse(\Kanboard\Plugin\AdvancedModelContextProtocol\Schema\mcp_mysql_table_exists($pdo, 'mcp_endpoint_grants'));
+        $this->assertTrue(\Kanboard\Plugin\AdvancedModelContextProtocol\Schema\mcp_mysql_table_exists($pdo, 'mcp_endpoint_grants_v4'));
 
         $this->runVersion4();
 
-        $this->assertTrue(\Kanboard\Plugin\ModelContextProtocol\Schema\mcp_mysql_table_exists($pdo, 'mcp_endpoint_grants'));
-        $this->assertFalse(\Kanboard\Plugin\ModelContextProtocol\Schema\mcp_mysql_table_exists($pdo, 'mcp_endpoint_grants_v4'));
+        $this->assertTrue(\Kanboard\Plugin\AdvancedModelContextProtocol\Schema\mcp_mysql_table_exists($pdo, 'mcp_endpoint_grants'));
+        $this->assertFalse(\Kanboard\Plugin\AdvancedModelContextProtocol\Schema\mcp_mysql_table_exists($pdo, 'mcp_endpoint_grants_v4'));
         $this->assertSame($this->writeEndpointNames(), $this->storedEndpoints($userId));
     }
 
@@ -300,6 +300,6 @@ class McpEndpointGatewayModelTest extends McpTestCase
 
     private function runVersion4(): void
     {
-        \Kanboard\Plugin\ModelContextProtocol\Schema\version_4($this->container['db']->getConnection());
+        \Kanboard\Plugin\AdvancedModelContextProtocol\Schema\version_4($this->container['db']->getConnection());
     }
 }

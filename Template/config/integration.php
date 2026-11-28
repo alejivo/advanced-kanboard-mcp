@@ -18,7 +18,7 @@
     $mcpIsAdmin         = $this->task->userSession->isAdmin();
     $baseUrl            = $this->helper->url->base();
     $mcpUrl             = $baseUrl
-        . '?controller=ModelContextProtocolController&action=handle&plugin=ModelContextProtocol';
+        . '?controller=AdvancedModelContextProtocolController&action=handle&plugin=AdvancedModelContextProtocol';
     $mcpGatewayRows = $this->task->mcpEndpointGatewayModel->rowsForUser($mcpUserId);
     $mcpGroups = [];
     foreach ($mcpGatewayRows as $mcpRow) {

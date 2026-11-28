@@ -1,13 +1,13 @@
 <?php
 declare(strict_types=1);
 
-namespace Kanboard\Plugin\ModelContextProtocol\Core;
+namespace Kanboard\Plugin\AdvancedModelContextProtocol\Core;
 
 use Kanboard\Core\Base;
 use Kanboard\Core\Security\Role;
 use Kanboard\Model\ColumnModel;
 use Kanboard\Model\TaskModel;
-use Kanboard\Plugin\ModelContextProtocol\Model\McpEndpointGatewayModel;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpEndpointGatewayModel;
 use InvalidArgumentException;
 use Throwable;
 use Traversable;

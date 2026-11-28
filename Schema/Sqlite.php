@@ -1,6 +1,6 @@
 <?php
 
-namespace Kanboard\Plugin\ModelContextProtocol\Schema;
+namespace Kanboard\Plugin\AdvancedModelContextProtocol\Schema;
 
 require_once __DIR__ . '/../Core/McpCatalog.php';
 
@@ -151,7 +151,7 @@ function mcp_backfill_write_grants($pdo, $insert)
     }
 
     foreach ($users->fetchAll(\PDO::FETCH_ASSOC) as $row) {
-        foreach (\Kanboard\Plugin\ModelContextProtocol\Core\McpCatalog::ENDPOINTS as $endpoint) {
+        foreach (\Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpCatalog::ENDPOINTS as $endpoint) {
             if ($endpoint['defaultEnabled'] === true) {
                 continue;
             }

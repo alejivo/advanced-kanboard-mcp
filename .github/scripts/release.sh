@@ -99,7 +99,7 @@ print("\n".join(f"* {item}" for item in items))
     notes="* Release ${version}."
   fi
   cat <<EOF
-Install by extracting \`ModelContextProtocol/\` from \`ModelContextProtocol-${version}.zip\` into the Kanboard \`plugins/\` directory.
+Install by extracting \`AdvancedModelContextProtocol/\` from \`AdvancedModelContextProtocol-${version}.zip\` into the Kanboard \`plugins/\` directory.
 
 ${notes}
 
@@ -112,10 +112,10 @@ publish_release() {
   local previous
   previous="$(previous_for "$version")"
   local tag="v${version}"
-  local zip="ModelContextProtocol-${version}.zip"
+  local zip="AdvancedModelContextProtocol-${version}.zip"
 
   make package
-  if ! unzip -p "$zip" ModelContextProtocol/Plugin.php | grep -q "return '${version}';"; then
+  if ! unzip -p "$zip" AdvancedModelContextProtocol/Plugin.php | grep -q "return '${version}';"; then
     echo "Zip ${zip} does not contain Plugin.php ${version}" >&2
     exit 1
   fi

@@ -6,7 +6,7 @@ description: Install the plugin from a release archive and generate a personal M
 
 # Installation
 
-1. Download `ModelContextProtocol-<version>.zip` from [Releases](https://github.com/alejivo/advanced-kanboard-mcp/releases). The archive contains a `ModelContextProtocol` directory. Extract that directory into your Kanboard `plugins/` folder.
+1. Download `AdvancedModelContextProtocol-<version>.zip` from [Releases](https://github.com/alejivo/advanced-kanboard-mcp/releases). The archive contains an `AdvancedModelContextProtocol` directory. Extract that directory into your Kanboard `plugins/` folder.
 2. Sign in to Kanboard as an administrator. Open **Settings → Plugins** and enable the MCP plugin.
 3. Open **Settings → Integrations** (admins) or your user profile **→ Integrations** (every user). Click **Autogenerar**, or **Generate Token** the first time.
 4. Copy the MCP configuration. The token is shown once. Copy the **Authorization header** client block: the server URL without a token, plus `headers.Authorization: Bearer …`. A URL that embeds `&token=` is also shown for older clients. Prefer the header.

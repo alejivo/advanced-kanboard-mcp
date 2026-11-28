@@ -1,10 +1,10 @@
 <?php
 
-namespace Kanboard\Plugin\ModelContextProtocol\Model;
+namespace Kanboard\Plugin\AdvancedModelContextProtocol\Model;
 
 use Kanboard\Core\Base;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpAccess;
-use Kanboard\Plugin\ModelContextProtocol\Core\McpCatalog;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpAccess;
+use Kanboard\Plugin\AdvancedModelContextProtocol\Core\McpCatalog;
 use Throwable;
 
 /**
