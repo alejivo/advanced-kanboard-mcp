@@ -18,7 +18,11 @@ function version_1($pdo)
     ');
 
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_mcp_token ON mcp_tokens (token)');
-    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_mcp_active ON mcp_tokens (is_active)');
+    // A renamed install replays this against the current table, which no
+    // longer has is_active. Creating the index then aborts the plugin load.
+    if (mcp_sqlite_column_exists($pdo, 'mcp_tokens', 'is_active')) {
+        $pdo->exec('CREATE INDEX IF NOT EXISTS idx_mcp_active ON mcp_tokens (is_active)');
+    }
 }
 
 function version_2($pdo)

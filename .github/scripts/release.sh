@@ -99,7 +99,7 @@ print("\n".join(f"* {item}" for item in items))
     notes="* Release ${version}."
   fi
   cat <<EOF
-Install by extracting \`AdvancedModelContextProtocol/\` from \`AdvancedModelContextProtocol-${version}.zip\` into the Kanboard \`plugins/\` directory.
+Install by extracting \`AdvancedModelContextProtocol/\` from \`AdvancedModelContextProtocol-${version}.zip\` into the Kanboard \`plugins/\` directory. Upgrades: remove \`plugins/ModelContextProtocol\`, then point each client at \`/?controller=AdvancedModelContextProtocolController&action=handle&plugin=AdvancedModelContextProtocol\`.
 
 ${notes}
 

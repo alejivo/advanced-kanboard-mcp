@@ -25,7 +25,7 @@ The guide is published at <https://alejivo.github.io/advanced-kanboard-mcp/>.
 
 ## Install
 
-1. Download `AdvancedModelContextProtocol-<version>.zip` from [Releases](https://github.com/alejivo/advanced-kanboard-mcp/releases) and extract `AdvancedModelContextProtocol/` into Kanboard's `plugins/` folder.
+1. Download `AdvancedModelContextProtocol-<version>.zip` from [Releases](https://github.com/alejivo/advanced-kanboard-mcp/releases) and extract `AdvancedModelContextProtocol/` into Kanboard's `plugins/` folder. Remove an existing `plugins/ModelContextProtocol` directory first, then point saved clients at the new URL. The [installation](docs/installation.md) page has the upgrade steps.
 2. Enable the plugin under **Settings → Plugins**.
 3. Each user generates their own token under **Settings → Integrations** or their profile **→ Integrations**.
 

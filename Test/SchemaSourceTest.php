@@ -63,4 +63,31 @@ class SchemaSourceTest extends McpTestCase
         );
         $this->assertSame($userId, $this->container['mcpTokenModel']->authenticate($plain));
     }
+
+    public function testRenamedPluginReplaysSchemaAndExistingTokenStillAuthenticates(): void
+    {
+        $userId = $this->createUser('schema-rename-user');
+        $plain = $this->container['mcpTokenModel']->regenerateForUser($userId);
+        $hash = $this->container['db']->table(McpTokenModel::TABLE)->eq('user_id', $userId)->findOneColumn('token');
+
+        $versions = $this->container['db']->table(SchemaHandler::TABLE_SCHEMA);
+        $this->assertTrue($versions->insert([
+            'plugin' => 'modelcontextprotocol',
+            'version' => 6,
+        ]));
+        $versions->eq('plugin', 'advancedmodelcontextprotocol')->remove();
+
+        $schema = new SchemaHandler($this->container);
+        $this->assertSame(6, $schema->getSchemaVersion('ModelContextProtocol'));
+        $this->assertSame(0, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
+
+        $schema->loadSchema('AdvancedModelContextProtocol');
+
+        $this->assertSame(6, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
+        $this->assertSame(
+            $hash,
+            $this->container['db']->table(McpTokenModel::TABLE)->eq('user_id', $userId)->findOneColumn('token')
+        );
+        $this->assertSame($userId, $this->container['mcpTokenModel']->authenticate($plain));
+    }
 }
