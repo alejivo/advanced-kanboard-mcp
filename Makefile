@@ -20,7 +20,7 @@ ps:
 
 package:
 	git archive --format=zip --prefix=AdvancedModelContextProtocol/ -o $(DIST) HEAD \
-		Controller Core Locale Model Plugin.php Schema Template
+		Controller Core Locale Model Plugin.php Schema Template LICENSE
 
 test-mysql:
 	@ $(COMPOSE) up -d mysql --wait
