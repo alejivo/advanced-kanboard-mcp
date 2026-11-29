@@ -19,30 +19,6 @@ version_gt() {
   [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" == "$1" ]]
 }
 
-bump_patch() {
-  local major minor patch
-  IFS=. read -r major minor patch <<<"$1"
-  echo "${major}.${minor}.$((patch + 1))"
-}
-
-write_version() {
-  local old="$1"
-  local new="$2"
-  python3 - "$old" "$new" <<'PY'
-import pathlib, re, sys
-old, new = sys.argv[1], sys.argv[2]
-path = pathlib.Path("Plugin.php")
-text = path.read_text()
-pattern = re.compile(
-    r"(function getPluginVersion\(\)\s*\{\s*return ')" + re.escape(old) + r"(';\s*\})",
-)
-updated, count = pattern.subn(r"\g<1>" + new + r"\2", text, count=1)
-if count != 1:
-    raise SystemExit(f"expected to replace getPluginVersion {old} once, matched {count}")
-path.write_text(updated)
-PY
-}
-
 # Highest stable tag strictly older than MAJOR.MINOR.PATCH $1.
 previous_for() {
   local version="$1"
@@ -144,71 +120,6 @@ publish_release() {
   gh release create "$tag" "$zip" --title "$tag" --notes-file "$notes_file" --verify-tag
 }
 
-# Master rejects a direct push. Land the version bump as a pull request,
-# then check out the merged master commit before packaging.
-land_version_bump() {
-  local version="$1"
-  local target="$2"
-  local branch="chore/release-${target}"
-  local head_ref="${GITHUB_REPOSITORY%%/*}:${branch}"
-
-  if git ls-remote --exit-code origin "refs/heads/${branch}" >/dev/null; then
-    git fetch origin "${branch}"
-    git checkout -B "$branch" "origin/${branch}"
-    local on_branch
-    on_branch="$(read_version)"
-    if [[ "$on_branch" != "$target" ]]; then
-      echo "Branch ${branch} is at ${on_branch}, expected ${target}" >&2
-      exit 1
-    fi
-  else
-    git checkout -B "$branch" origin/master
-    write_version "$version" "$target"
-    git -c user.name='github-actions[bot]' \
-      -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-      add Plugin.php
-    git -c user.name='github-actions[bot]' \
-      -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-      -c commit.gpgsign=false \
-      commit -m "chore: release ${target} [release]"
-    git push origin "HEAD:refs/heads/${branch}"
-  fi
-
-  local pr
-  pr="$(gh pr list --base master --head "$head_ref" --state open --json number --jq '.[0].number // empty')"
-  if [[ -z "$pr" ]]; then
-    gh pr create --base master --head "$branch" \
-      --title "chore: release ${target}" \
-      --body "Version bump for the release created when changes landed on master."
-    pr="$(gh pr list --base master --head "$head_ref" --state open --json number --jq '.[0].number // empty')"
-  fi
-  if [[ -z "$pr" ]]; then
-    echo "Could not open a pull request for ${branch}" >&2
-    exit 1
-  fi
-
-  local attempt
-  for attempt in 1 2 3 4 5; do
-    if gh pr merge "$pr" --merge --delete-branch; then
-      break
-    fi
-    if [[ "$attempt" == "5" ]]; then
-      echo "Could not merge ${branch} into master." >&2
-      exit 1
-    fi
-    sleep 5
-  done
-
-  git fetch origin master --tags
-  git checkout -B master origin/master
-  local landed
-  landed="$(read_version)"
-  if [[ "$landed" != "$target" ]]; then
-    echo "master Plugin.php is ${landed} after merging ${branch}; expected ${target}" >&2
-    exit 1
-  fi
-}
-
 # The zip is built from these paths. A push that leaves them untouched,
 # such as a documentation merge, does not get a release.
 plugin_archive_changed() {
@@ -237,7 +148,7 @@ main() {
     exit 0
   fi
 
-  local version latest latest_version target
+  local version latest latest_version
   version="$(read_version)"
   if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "Plugin.php version must be MAJOR.MINOR.PATCH, found: ${version}" >&2
@@ -247,59 +158,37 @@ main() {
   latest="$(latest_release_tag)"
   latest_version="${latest#v}"
 
-  if [[ -n "$latest" && "$version" == "$latest_version" ]] \
-    && git merge-base --is-ancestor "$latest" HEAD \
-    && [[ "$(git rev-list --count "${latest}..HEAD")" == "0" ]]; then
-    if [[ "${DRY_RUN:-}" == "1" ]]; then
-      echo "v${version} already points at HEAD; would publish only if the GitHub release is missing"
-      exit 0
-    fi
-    publish_release "$version"
-    exit 0
-  fi
+  echo "Latest tag: ${latest:-none}"
+  echo "Plugin.php: ${version}"
 
-  local head_subject
-  head_subject="$(git log -1 --pretty=%s)"
-  if [[ "$head_subject" =~ ^chore:\ release\ .+\ \[release\]$ ]]; then
-    if [[ "${DRY_RUN:-}" == "1" ]]; then
-      echo "HEAD is already release ${version}; would publish only if the GitHub release is missing"
-      exit 0
-    fi
-    publish_release "$version"
-    exit 0
-  fi
-
-  if [[ -z "$latest_version" || "$version" == "$latest_version" ]]; then
-    if [[ -n "$latest_version" ]]; then
-      target="$(bump_patch "$version")"
-    else
-      target="$version"
-    fi
-  elif version_gt "$version" "$latest_version"; then
-    target="$version"
-  else
+  if [[ -n "$latest_version" && "$version" != "$latest_version" ]] && ! version_gt "$version" "$latest_version"; then
     echo "Plugin.php ${version} is behind latest tag ${latest}" >&2
     exit 1
   fi
 
-  echo "Latest tag: ${latest:-none}"
-  echo "Plugin.php: ${version}"
-  echo "Release:    ${target}"
-
-  if [[ "${DRY_RUN:-}" == "1" ]]; then
-    if [[ "$target" != "$version" ]]; then
-      echo "DRY_RUN: would merge chore/release-${target} into master, then publish"
-    else
-      echo "DRY_RUN: would publish v${target} from master"
+  if [[ -n "$latest" && "$version" == "$latest_version" ]]; then
+    if git merge-base --is-ancestor "$latest" HEAD \
+      && [[ "$(git rev-list --count "${latest}..HEAD")" == "0" ]]; then
+      if [[ "${DRY_RUN:-}" == "1" ]]; then
+        echo "v${version} already points at HEAD; would publish only if the GitHub release is missing"
+        exit 0
+      fi
+      publish_release "$version"
+      exit 0
     fi
+    echo "Plugin.php is still ${version}, the same as ${latest}."
+    echo "Raise the version in the merged pull request to publish a new release."
     exit 0
   fi
 
-  if [[ "$target" != "$version" ]]; then
-    land_version_bump "$version" "$target"
+  echo "Release:    ${version}"
+
+  if [[ "${DRY_RUN:-}" == "1" ]]; then
+    echo "DRY_RUN: would publish v${version} from master"
+    exit 0
   fi
 
-  publish_release "$target"
+  publish_release "$version"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
