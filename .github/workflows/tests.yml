@@ -1,0 +1,75 @@
+name: Tests
+
+# Builds the PHPUnit image (Kanboard 1.2.45 baked in) and runs the plugin suite.
+# The plugin checkout is mounted at /plugin. SQLite needs no database service.
+# MySQL matches make test-mysql. Kanboard rebuilds its schema before every
+# test, so the MySQL run takes much longer than SQLite.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit:
+    name: phpunit
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: kanboard
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pkanboard"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+          --health-start-period=20s
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Build test image
+        id: build
+        run: docker build -t kanboard-mcp-phpunit:8.3 docker/phpunit
+
+      - name: PHPUnit (SQLite)
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/plugin:ro" \
+            kanboard-mcp-phpunit:8.3
+
+      - name: Prepare MySQL database
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          docker run --rm \
+            --add-host=mysql:host-gateway \
+            kanboard-mcp-phpunit:8.3 \
+            php -r '$pdo = new PDO("mysql:host=mysql", "root", "kanboard"); $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); $pdo->exec("CREATE DATABASE IF NOT EXISTS kanboard_unit_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
+
+      - name: PHPUnit (MySQL)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          docker run --rm \
+            --add-host=mysql:host-gateway \
+            -v "$GITHUB_WORKSPACE:/plugin:ro" \
+            -e DB_HOSTNAME=mysql \
+            -e DB_USERNAME=root \
+            -e DB_PASSWORD=kanboard \
+            -e DB_NAME=kanboard_unit_test \
+            kanboard-mcp-phpunit:8.3 \
+            php vendor/bin/phpunit -c /plugin/phpunit.mysql.xml
