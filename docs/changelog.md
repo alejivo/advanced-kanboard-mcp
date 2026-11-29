@@ -6,6 +6,10 @@ description: Changes in each Advanced Kanboard MCP release.
 
 # Changelog
 
+## v1.2.4
+
+- **Schema replay.** A renamed install skips the dropped `is_active` index when the schema runs again.
+
 ## v1.2.3
 
 - **Plugin directory.** The plugin installs as `plugins/AdvancedModelContextProtocol`. Remove `plugins/ModelContextProtocol`, then point each client at `/?controller=AdvancedModelContextProtocolController&action=handle&plugin=AdvancedModelContextProtocol`.
