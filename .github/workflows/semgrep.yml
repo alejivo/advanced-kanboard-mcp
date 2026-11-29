@@ -1,0 +1,36 @@
+name: Semgrep
+
+# Fails the pull request when this change introduces a Semgrep finding.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: semgrep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    name: semgrep
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan
+        env:
+          SEMGREP_BASELINE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            -e SEMGREP_BASELINE \
+            semgrep/semgrep \
+            sh -c 'git config --global --add safe.directory /src && semgrep scan --config p/default --metrics=off --error ${SEMGREP_BASELINE:+--baseline-commit "$SEMGREP_BASELINE"}'
