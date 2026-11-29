@@ -95,6 +95,10 @@ publish_release() {
     echo "Zip ${zip} does not contain Plugin.php ${version}" >&2
     exit 1
   fi
+  if ! unzip -l "$zip" | grep -q "AdvancedModelContextProtocol/LICENSE"; then
+    echo "Zip ${zip} does not contain LICENSE" >&2
+    exit 1
+  fi
 
   if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
     local tag_commit head_commit
@@ -125,7 +129,7 @@ publish_release() {
 plugin_archive_changed() {
   local base="$1"
   git diff --name-only "$base" HEAD -- \
-    Controller Core Locale Model Plugin.php Schema Template \
+    Controller Core Locale Model Plugin.php Schema Template LICENSE \
     | grep -q .
 }
 

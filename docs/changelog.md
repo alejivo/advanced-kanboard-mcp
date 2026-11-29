@@ -6,6 +6,10 @@ description: Changes in each Advanced Kanboard MCP release.
 
 # Changelog
 
+## v1.2.5
+
+- **Directory metadata.** `getPluginAuthor()` returns alejivo, and the release archive includes the MIT `LICENSE`.
+
 ## v1.2.4
 
 - **Schema replay.** A renamed install skips the dropped `is_active` index when the schema runs again.

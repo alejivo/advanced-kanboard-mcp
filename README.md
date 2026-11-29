@@ -42,3 +42,5 @@ Client configuration, the endpoint gateway, and the security rules are in the gu
 - [GitHub Issues](https://github.com/alejivo/advanced-kanboard-mcp/issues) for this fork
 - [Original Kanboard MCP](https://github.com/ChristianJStarr/kanboard-mcp) by Christian Starr
 - [Kanboard community](https://kanboard.org/community)
+
+Released under the [MIT License](LICENSE).
