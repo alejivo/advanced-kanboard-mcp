@@ -4,7 +4,8 @@ name: Release
 # the plugin archive changes and Plugin.php is already newer than the latest
 # vX.Y.Z tag. Documentation-only pushes do not start this workflow. The
 # version is raised in the pull request that lands the change. This job
-# only tags that version and uploads the GitHub release.
+# tags that version, uploads the GitHub release, then opens a pull request
+# so kanboard/website can point plugins.json at the new zip.
 
 on:
   push:
@@ -33,6 +34,17 @@ jobs:
           persist-credentials: true
 
       - name: Publish the next release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/release.sh
+
+      # The plugin token cannot push to the website fork. KANBOARD_WEBSITE_TOKEN
+      # needs contents write on alejivo/kanboard-website and permission to open
+      # pull requests on kanboard/website.
+      - name: Open the directory pull request
+        if: steps.publish.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.KANBOARD_WEBSITE_TOKEN }}
+          RELEASE_VERSION: ${{ steps.publish.outputs.version }}
+        run: bash .github/scripts/registry-pr.sh

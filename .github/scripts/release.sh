@@ -115,6 +115,7 @@ publish_release() {
 
   if gh release view "$tag" >/dev/null 2>&1; then
     echo "GitHub release ${tag} already exists"
+    mark_directory_update "$version"
     return 0
   fi
 
@@ -122,6 +123,16 @@ publish_release() {
   notes_file="$(mktemp)"
   release_notes "$version" "$previous" >"$notes_file"
   gh release create "$tag" "$zip" --title "$tag" --notes-file "$notes_file" --verify-tag
+  mark_directory_update "$version"
+}
+
+# Tell the workflow to open a plugins.json pull request for this version.
+mark_directory_update() {
+  local version="$1"
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    printf 'published=true\n' >> "$GITHUB_OUTPUT"
+    printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+  fi
 }
 
 # The zip is built from these paths. A push that leaves them untouched,

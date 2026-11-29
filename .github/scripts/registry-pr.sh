@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# After a GitHub release, open or update a pull request on kanboard/website
+# so plugins.json points at that zip. Kanboard does not watch GitHub releases.
+# Requires GH_TOKEN (KANBOARD_WEBSITE_TOKEN) and RELEASE_VERSION.
+# --rewrite <plugins.json> <version> <download-url> <YYYY-MM-DD> edits one file and exits.
+set -euo pipefail
+
+plugin_key="AdvancedModelContextProtocol"
+upstream_repo="kanboard/website"
+
+rewrite_plugins_json() {
+  python3 - "$1" "$2" "$3" "$4" "$plugin_key" <<'PY'
+import json
+import re
+import sys
+
+path, version, download, updated, key = sys.argv[1:6]
+text = open(path, encoding="utf-8").read()
+if not text.endswith("\n"):
+    text += "\n"
+
+def replace_field(block, name, value):
+    new, count = re.subn(
+        rf'("{re.escape(name)}": )"(?:[^"\\]|\\.)*"',
+        lambda match: match.group(1) + json.dumps(value),
+        block,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit(f"plugins.json entry is missing {name}")
+    return new
+
+def entry_block(version, download, updated, trailing_comma):
+    comma = "," if trailing_comma else ""
+    return (
+        f'    "{key}": {{\n'
+        f'        "author": "alejivo",\n'
+        f'        "compatible_version": ">=1.2.0",\n'
+        f'        "description": "An MCP that connects autonomous agents, such as Cursor and Claude, to Kanboard. Each agent gets granular access to specific boards.",\n'
+        f'        "download": {json.dumps(download)},\n'
+        f'        "has_hooks": true,\n'
+        f'        "has_overrides": true,\n'
+        f'        "has_schema": true,\n'
+        f'        "homepage": "https://github.com/alejivo/advanced-kanboard-mcp",\n'
+        f'        "is_type": "plugin",\n'
+        f'        "last_updated": {json.dumps(updated)},\n'
+        f'        "license": "MIT",\n'
+        f'        "readme": "https://github.com/alejivo/advanced-kanboard-mcp/blob/master/README.md",\n'
+        f'        "remote_install": true,\n'
+        f'        "title": "Advanced Model Context Protocol",\n'
+        f'        "version": {json.dumps(version)}\n'
+        f"    }}{comma}\n"
+    )
+
+start = text.find(f'    "{key}": {{')
+if start != -1:
+    close = text.find("\n    }", start)
+    if close < 0:
+        raise SystemExit(f"plugins.json entry {key} is unterminated")
+    close_end = close + len("\n    }")
+    if text.startswith(",", close_end):
+        close_end += 1
+    if close_end < len(text) and text[close_end] == "\n":
+        close_end += 1
+    block = text[start:close_end]
+    current_version = re.search(r'"version": "([^"]*)"', block)
+    current_download = re.search(r'"download": "([^"]*)"', block)
+    if current_version and current_download and current_version.group(1) == version and current_download.group(1) == download:
+        print(f"plugins.json already lists {version}")
+        raise SystemExit(0)
+    block = replace_field(block, "download", download)
+    block = replace_field(block, "last_updated", updated)
+    block = replace_field(block, "version", version)
+    text = text[:start] + block + text[close_end:]
+else:
+    keys = list(re.finditer(r'^    "([^"]+)": \{', text, re.M))
+    insert_at = None
+    for match in keys:
+        if match.group(1).lower() > key.lower():
+            insert_at = match.start()
+            break
+    if insert_at is None:
+        raise SystemExit("plugins.json has no following entry to insert before")
+    text = text[:insert_at] + entry_block(version, download, updated, True) + text[insert_at:]
+    print(f"inserted {key} {version}")
+
+json.loads(text)
+open(path, "w", encoding="utf-8").write(text)
+print(f"plugins.json now lists {version}")
+PY
+}
+
+if [[ "${1:-}" == "--rewrite" ]]; then
+  rewrite_plugins_json "$2" "$3" "$4" "$5"
+  exit 0
+fi
+
+version="${RELEASE_VERSION:?RELEASE_VERSION is required}"
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "RELEASE_VERSION must be MAJOR.MINOR.PATCH, found: ${version}" >&2
+  exit 1
+fi
+if [[ -z "${GH_TOKEN:-}" ]]; then
+  echo "KANBOARD_WEBSITE_TOKEN is empty. Create a fine-grained token that can push to the kanboard-website fork and open pull requests on kanboard/website, then save it as the KANBOARD_WEBSITE_TOKEN secret." >&2
+  exit 1
+fi
+
+owner="${GITHUB_REPOSITORY_OWNER:?GITHUB_REPOSITORY_OWNER is required}"
+source_repo="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
+fork_repo="${owner}/kanboard-website"
+download="https://github.com/${source_repo}/releases/download/v${version}/${plugin_key}-${version}.zip"
+updated="$(date -u +%Y-%m-%d)"
+title="Update ${plugin_key} to v${version}"
+
+workdir="$(mktemp -d)"
+trap 'rm -rf "$workdir"' EXIT
+askpass="${workdir}/askpass"
+cat > "$askpass" <<EOF
+#!/bin/sh
+case "\$1" in
+  *Username*) printf '%s\n' 'x-access-token' ;;
+  *) printf '%s\n' '${GH_TOKEN}' ;;
+esac
+EOF
+chmod 700 "$askpass"
+
+git clone "https://github.com/${fork_repo}.git" "$workdir/repo"
+cd "$workdir/repo"
+git remote add upstream "https://github.com/${upstream_repo}.git"
+git fetch upstream main
+
+selected_ref=""
+selected_number=""
+while IFS=$'\t' read -r number ref; do
+  [[ -z "$ref" ]] && continue
+  git fetch origin "$ref"
+  if git show "FETCH_HEAD:plugins.json" | grep -q "\"${plugin_key}\""; then
+    selected_number="$number"
+    selected_ref="$ref"
+    break
+  fi
+done < <(gh pr list --repo "$upstream_repo" --author "$owner" --state open --limit 20 --json number,headRefName \
+  | python3 -c 'import json,sys
+for pr in json.load(sys.stdin):
+    print(f"{pr[\"number\"]}\t{pr[\"headRefName\"]}")')
+
+if [[ -n "$selected_ref" ]]; then
+  git checkout -B "$selected_ref" FETCH_HEAD
+  ref="$selected_ref"
+else
+  ref="registry/${plugin_key}-v${version}"
+  git checkout -B "$ref" upstream/main
+fi
+
+rewrite_plugins_json plugins.json "$version" "$download" "$updated"
+if git diff --quiet -- plugins.json; then
+  if [[ -n "$selected_number" ]]; then
+    echo "Pull request #${selected_number} already lists v${version}"
+  else
+    echo "kanboard/website main already lists v${version}"
+  fi
+  exit 0
+fi
+
+python3 scripts/validate-plugins.py
+git add plugins.json
+git -c user.name='alejivo' -c user.email='contact@alejivo.com' -c commit.gpgsign=false \
+  commit -m "$title"
+GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 \
+  git push origin "HEAD:refs/heads/${ref}"
+
+if [[ -n "$selected_number" ]]; then
+  echo "Updated https://github.com/${upstream_repo}/pull/${selected_number}"
+  exit 0
+fi
+
+gh pr create --repo "$upstream_repo" --base main --head "${owner}:${ref}" --title "$title" --body "$(cat <<EOF
+## Summary
+- Point the Kanboard plugin directory at ${plugin_key} ${version}.
+- The download is the v${version} release archive published by the plugin release job.
+
+## Test plan
+- [ ] \`python3 scripts/validate-plugins.py\` passes
+- [ ] The download URL returns \`${plugin_key}-${version}.zip\`
+
+EOF
+)"
