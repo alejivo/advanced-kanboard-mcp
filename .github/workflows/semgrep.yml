@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -32,5 +32,5 @@ jobs:
             -v "$GITHUB_WORKSPACE:/src" \
             -w /src \
             -e SEMGREP_BASELINE \
-            semgrep/semgrep \
+            semgrep/semgrep@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1 \
             sh -c 'git config --global --add safe.directory /src && semgrep scan --config p/default --metrics=off --error ${SEMGREP_BASELINE:+--baseline-commit "$SEMGREP_BASELINE"}'
