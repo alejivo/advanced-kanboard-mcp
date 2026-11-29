@@ -29,9 +29,11 @@ RUN git clone --depth 1 --branch "v${KANBOARD_VERSION}" https://github.com/kanbo
         --no-progress \
         --working-dir=/kanboard \
     && mkdir -p /kanboard/data/files /kanboard/data/cache /kanboard/plugins \
-    && chmod -R a+rwx /kanboard/data
+    && useradd --create-home --uid 1000 --shell /usr/sbin/nologin phpunit \
+    && chown -R phpunit:phpunit /kanboard/data
 
 WORKDIR /kanboard
 ENV KANBOARD_ROOT=/kanboard
+USER phpunit
 
 CMD ["php", "vendor/bin/phpunit", "-c", "/plugin/phpunit.xml.dist"]
