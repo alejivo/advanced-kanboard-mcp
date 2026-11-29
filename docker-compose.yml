@@ -58,6 +58,7 @@ services:
       retries: 18
       start_period: 40s
 
+  # Image ships Kanboard 1.2.45 and PHPUnit. The plugin checkout is mounted at /plugin.
   phpunit:
     profiles: ["test"]
     build:
@@ -71,7 +72,6 @@ services:
       DB_PASSWORD: kanboard
       DB_NAME: kanboard_unit_test
     volumes:
-      - ${KANBOARD_ROOT:-../kanboard-src}:/kanboard:ro
       - .:/plugin:ro
     depends_on:
       mysql:
