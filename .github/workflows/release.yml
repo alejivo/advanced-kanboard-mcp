@@ -1,11 +1,10 @@
 name: Release
 
 # A push to master publishes AdvancedModelContextProtocol-<version>.zip when
-# the plugin archive changes. Documentation-only pushes do not start
-# this workflow. If Plugin.php is still the version of the latest
-# vX.Y.Z tag, the patch is increased on chore/release-<version> and
-# merged through a pull request. If the merged branch already raised
-# Plugin.php above that tag, that version is published as-is.
+# the plugin archive changes and Plugin.php is already newer than the latest
+# vX.Y.Z tag. Documentation-only pushes do not start this workflow. The
+# version is raised in the pull request that lands the change. This job
+# only tags that version and uploads the GitHub release.
 
 on:
   push:
@@ -18,7 +17,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: release-master
