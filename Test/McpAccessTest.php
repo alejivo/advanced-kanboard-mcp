@@ -224,4 +224,127 @@ class McpAccessTest extends McpTestCase
         $this->assertFalse($access->allowsCapability(McpCatalog::CAP_BOARD));
         $this->assertSame(3, $roles->calls);
     }
+
+    public function testCustomRoleWithoutColumnPairsCanMoveAnyColumn(): void
+    {
+        $projectId = $this->createProject('Open column pairs');
+        $userId = $this->createUser('open-pair-dev');
+        $roleId = $this->container['projectRoleModel']->create($projectId, 'Developer');
+        $this->assertNotFalse($roleId);
+        $this->addMember($projectId, $userId, 'Developer');
+
+        $columns = $this->columnIds($projectId);
+        $this->assertGreaterThanOrEqual(3, count($columns));
+        $task = $this->taskInColumn($projectId, $columns[0], $userId);
+
+        $access = $this->accessFor($userId);
+        $this->assertTrue($access->canMoveTask($task, $columns[0]));
+        $this->assertTrue($access->canMoveTask($task, $columns[1]));
+        $this->assertTrue($access->canMoveTask($task, $columns[2]));
+    }
+
+    public function testCustomRoleColumnAllowListIsBidirectional(): void
+    {
+        $projectId = $this->createProject('Listed column pairs');
+        $userId = $this->createUser('listed-pair-dev');
+        $roleId = $this->container['projectRoleModel']->create($projectId, 'Developer');
+        $this->assertNotFalse($roleId);
+        $this->addMember($projectId, $userId, 'Developer');
+
+        $columns = $this->columnIds($projectId);
+        $this->assertGreaterThanOrEqual(3, count($columns));
+        $sourceColumnId = $columns[0];
+        $allowedColumnId = $columns[1];
+        $blockedColumnId = $columns[2];
+        $this->allowColumnMove($projectId, (int) $roleId, $sourceColumnId, $allowedColumnId);
+
+        $access = $this->accessFor($userId);
+        $atSource = $this->taskInColumn($projectId, $sourceColumnId, $userId);
+        $this->assertTrue($access->canMoveTask($atSource, $allowedColumnId));
+        $this->assertTrue($access->canMoveTask($atSource, $sourceColumnId));
+        $this->assertFalse($access->canMoveTask($atSource, $blockedColumnId));
+
+        $atAllowed = $this->taskInColumn($projectId, $allowedColumnId, $userId);
+        $this->assertTrue($access->canMoveTask($atAllowed, $sourceColumnId));
+        $this->assertFalse($access->canMoveTask($atAllowed, $blockedColumnId));
+    }
+
+    public function testTaskMoveRestrictionBlocksSameColumnAndAllowListedPairs(): void
+    {
+        $projectId = $this->createProject('Blocked moves');
+        $userId = $this->createUser('blocked-move-dev');
+        $roleId = $this->container['projectRoleModel']->create($projectId, 'Developer');
+        $this->assertNotFalse($roleId);
+        $this->addMember($projectId, $userId, 'Developer');
+
+        $columns = $this->columnIds($projectId);
+        $this->assertGreaterThanOrEqual(2, count($columns));
+        $this->allowColumnMove($projectId, (int) $roleId, $columns[0], $columns[1]);
+        $this->assertNotFalse($this->container['projectRoleRestrictionModel']->create(
+            $projectId,
+            (int) $roleId,
+            ProjectRoleRestrictionModel::RULE_TASK_MOVE
+        ));
+
+        $access = $this->accessFor($userId);
+        $task = $this->taskInColumn($projectId, $columns[0], $userId);
+        $this->assertFalse($access->canMoveTask($task, $columns[0]));
+        $this->assertFalse($access->canMoveTask($task, $columns[1]));
+    }
+
+    public function testOnlyAssignedColumnPairRequiresTheTokenOwner(): void
+    {
+        $projectId = $this->createProject('Assigned pairs');
+        $userId = $this->createUser('assigned-pair-dev');
+        $otherId = $this->createUser('assigned-pair-other');
+        $roleId = $this->container['projectRoleModel']->create($projectId, 'Developer');
+        $this->assertNotFalse($roleId);
+        $this->addMember($projectId, $userId, 'Developer');
+        $this->addMember($projectId, $otherId, Role::PROJECT_MEMBER);
+
+        $columns = $this->columnIds($projectId);
+        $this->assertGreaterThanOrEqual(2, count($columns));
+        $this->allowColumnMove($projectId, (int) $roleId, $columns[0], $columns[1], true);
+
+        $access = $this->accessFor($userId);
+        $this->assertTrue($access->canMoveTask($this->taskInColumn($projectId, $columns[0], $userId), $columns[1]));
+        $this->assertFalse($access->canMoveTask($this->taskInColumn($projectId, $columns[0], $otherId), $columns[1]));
+        $this->assertFalse($access->canMoveTask($this->taskInColumn($projectId, $columns[0], 0), $columns[1]));
+        $this->assertTrue($access->canMoveTask($this->taskInColumn($projectId, $columns[0], 0), $columns[0]));
+    }
+
+    public function testBuiltInMemberIgnoresColumnMoveRestrictions(): void
+    {
+        $projectId = $this->createProject('Member ignores pairs');
+        $memberId = $this->createUser('pair-member');
+        $roleId = $this->container['projectRoleModel']->create($projectId, 'Developer');
+        $this->assertNotFalse($roleId);
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+
+        $columns = $this->columnIds($projectId);
+        $this->assertGreaterThanOrEqual(3, count($columns));
+        $this->allowColumnMove($projectId, (int) $roleId, $columns[0], $columns[1]);
+
+        $access = $this->accessFor($memberId);
+        $task = $this->taskInColumn($projectId, $columns[0], $memberId);
+        $this->assertTrue($access->canMoveTask($task, $columns[2]));
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
+    private function taskInColumn(int $projectId, int $columnId, int $ownerId): array
+    {
+        $taskId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Movable',
+            'project_id' => $projectId,
+            'column_id' => $columnId,
+            'owner_id' => $ownerId,
+        ]);
+        $this->assertGreaterThan(0, $taskId);
+        $task = $this->container['taskFinderModel']->getById($taskId);
+        $this->assertNotEmpty($task);
+
+        return $task;
+    }
 }

@@ -191,6 +191,34 @@ abstract class McpTestCase extends Base
     }
 
     /**
+     * @return int[] Column ids in board order
+     */
+    protected function columnIds(int $projectId): array
+    {
+        return array_map('intval', array_column($this->container['columnModel']->getAll($projectId), 'id'));
+    }
+
+    /**
+     * Add a column move restriction row. Kanboard treats the rows of a role as
+     * the only column pairs that role may move tasks between.
+     */
+    protected function allowColumnMove(
+        int $projectId,
+        int $roleId,
+        int $srcColumnId,
+        int $dstColumnId,
+        bool $onlyAssigned = false
+    ): void {
+        $this->assertNotFalse($this->container['columnMoveRestrictionModel']->create(
+            $projectId,
+            $roleId,
+            $srcColumnId,
+            $dstColumnId,
+            $onlyAssigned
+        ));
+    }
+
+    /**
      * @param array<string,mixed> $arguments
      * @return array<string,mixed>
      */

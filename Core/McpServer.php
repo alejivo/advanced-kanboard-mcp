@@ -448,11 +448,18 @@ class McpServer extends Base
             ],
             [
                 'name'        => 'get_swimlanes',
-                'description' => 'List project swimlanes',
+                'description' => 'List the active swimlanes of a project',
                 'inputSchema' => [
                     'type'       => 'object',
-                    'properties' => ['project_id' => ['type' => 'integer', 'description' => 'Project ID']],
-                    'required'   => ['project_id'],
+                    'properties' => [
+                        'project_id'       => ['type' => 'integer', 'description' => 'Project ID'],
+                        'include_inactive' => [
+                            'type'        => 'boolean',
+                            'description' => 'Also list disabled swimlanes',
+                            'default'     => false,
+                        ],
+                    ],
+                    'required' => ['project_id'],
                 ],
             ],
         ];
@@ -592,7 +599,10 @@ class McpServer extends Base
                     $taskData['swimlane_id'] = $swimlaneId;
                 }
 
-                $taskId = $this->container['taskCreationModel']->create($taskData);
+                $taskId = (int) $this->container['taskCreationModel']->create($taskData);
+                if ($taskId <= 0) {
+                    return $this->createToolExecutionErrorResponse('Could not create task', $id);
+                }
                 return $this->createSuccessResponse(['task_id' => $taskId], $id);
 
             // ----------------------------------------------------------------
@@ -615,18 +625,17 @@ class McpServer extends Base
                 if (isset($args['title']))       $taskData['title']       = $args['title'];
                 if (isset($args['description'])) $taskData['description'] = $args['description'];
 
-                $authorizedColumnId = null;
+                $targetColumnId = (int) $task['column_id'];
                 if (isset($args['column_id'])) {
                     $colId  = (int) $args['column_id'];
                     $column = $this->access->authorizeColumn($colId);
                     if ($column === null || (int) $column['project_id'] !== (int) $task['project_id']) {
                         return $this->forbiddenResponse($id);
                     }
-                    if (!$this->access->canMoveTask((int) $task['project_id'])) {
+                    if (!$this->access->canMoveTask($task, $colId)) {
                         return $this->forbiddenResponse($id);
                     }
-                    $taskData['column_id'] = $colId;
-                    $authorizedColumnId = $colId;
+                    $targetColumnId = $colId;
                 }
 
                 [$swimlaneId, $swimlaneError] = $this->resolveOptionalSwimlaneId($args, (int) $task['project_id'], $id);
@@ -634,36 +643,37 @@ class McpServer extends Base
                     return $swimlaneError;
                 }
 
-                $swimlaneMoved = false;
-                if ($swimlaneId !== null && $swimlaneId !== (int) $task['swimlane_id']) {
-                    if (!$this->access->canMoveTask((int) $task['project_id'])) {
-                        return $this->forbiddenResponse($id);
-                    }
-
-                    unset($taskData['column_id']);
-                    $targetColumn = $authorizedColumnId ?? (int) $task['column_id'];
-                    // $onlyOpen is false. The default returns true for a closed
-                    // task without writing, which would also drop column_id.
-                    $moved = $this->container['taskPositionModel']->movePosition(
-                        (int) $task['project_id'],
-                        $taskId,
-                        $targetColumn,
-                        1,
-                        $swimlaneId,
-                        true,
-                        false
-                    );
-                    if (!$moved) {
-                        return $this->createSuccessResponse(['success' => false], $id);
-                    }
-                    $swimlaneMoved = true;
+                $swimlaneChanges = $swimlaneId !== null && $swimlaneId !== (int) $task['swimlane_id'];
+                if ($swimlaneChanges && !$this->access->canMoveTask($task, $targetColumnId)) {
+                    return $this->forbiddenResponse($id);
                 }
 
-                if (count($taskData) === 1 && $swimlaneMoved) {
+                // A target equal to the current placement is not a move:
+                // movePosition would pull the task to the top of its column.
+                $moved = false;
+                if ($swimlaneChanges || $targetColumnId !== (int) $task['column_id']) {
+                    if (!$this->moveTaskToTop($task, $targetColumnId, $swimlaneId)) {
+                        return $this->createSuccessResponse(['success' => false], $id);
+                    }
+                    $moved = true;
+                }
+
+                // $taskData always carries the id.
+                $hasFieldsToWrite = count($taskData) > 1;
+                if ($moved && !$hasFieldsToWrite) {
                     return $this->createSuccessResponse(['success' => true], $id);
                 }
 
+                // movePosition commits on its own, so a later field update cannot
+                // undo the move. A false result here is not a failed move.
                 $ok = $this->container['taskModificationModel']->update($taskData);
+                if ($moved && !$ok) {
+                    return $this->createToolExecutionErrorResponse(
+                        'The task was already moved, but the title or description could not be updated',
+                        $id
+                    );
+                }
+
                 return $this->createSuccessResponse(['success' => $ok], $id);
 
             // ----------------------------------------------------------------
@@ -695,7 +705,7 @@ class McpServer extends Base
                     return $this->forbiddenResponse($id);
                 }
 
-                if (!$this->access->canMoveTask($projectId)) {
+                if (!$this->access->canMoveTask($task, $columnId)) {
                     return $this->forbiddenResponse($id);
                 }
 
@@ -709,11 +719,7 @@ class McpServer extends Base
                     return $swimlaneError;
                 }
 
-                if ($swimlaneId === null) {
-                    $ok = $this->container['taskPositionModel']->movePosition($projectId, $taskId, $columnId, 1);
-                } else {
-                    $ok = $this->container['taskPositionModel']->movePosition($projectId, $taskId, $columnId, 1, $swimlaneId);
-                }
+                $ok = $this->moveTaskToTop($task, $columnId, $swimlaneId);
                 return $this->createSuccessResponse(['success' => $ok], $id);
 
             // ----------------------------------------------------------------
@@ -1073,11 +1079,21 @@ class McpServer extends Base
                     return $this->createToolExecutionErrorResponse('Invalid arguments: project_id must be a positive integer', $id);
                 }
 
+                $includeInactive = false;
+                if (array_key_exists('include_inactive', $args)) {
+                    if (!is_bool($args['include_inactive'])) {
+                        return $this->createToolExecutionErrorResponse('Invalid arguments: include_inactive must be a boolean', $id);
+                    }
+                    $includeInactive = $args['include_inactive'];
+                }
+
                 if (!$this->access->canSeeProject($projectId)) {
                     return $this->forbiddenResponse($id);
                 }
 
-                $swimlanes = $this->container['swimlaneModel']->getAll($projectId);
+                $swimlanes = $includeInactive
+                    ? $this->container['swimlaneModel']->getAll($projectId)
+                    : $this->container['swimlaneModel']->getAllByStatus($projectId, SwimlaneModel::ACTIVE);
                 return $this->createSuccessResponse(array_values($swimlanes), $id);
 
             // ----------------------------------------------------------------
@@ -1477,6 +1493,44 @@ class McpServer extends Base
                 ],
             ],
         ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Task placement
+    // -----------------------------------------------------------------------
+
+    /**
+     * Put a task at the top of a column. A null swimlane keeps the current one.
+     *
+     * Callers authorize the column and the swimlane first.
+     *
+     * @param array<string,mixed> $task  Row from taskFinderModel->getById()
+     */
+    private function moveTaskToTop(array $task, int $columnId, ?int $swimlaneId): bool
+    {
+        // Already at the top: movePosition returns false and writes nothing.
+        // A null swimlane keeps the task's current one.
+        $targetSwimlaneId = $swimlaneId ?? (int) $task['swimlane_id'];
+        if (
+            $columnId === (int) $task['column_id']
+            && $targetSwimlaneId === (int) $task['swimlane_id']
+            && (int) $task['position'] === 1
+        ) {
+            return true;
+        }
+
+        // $onlyOpen is false. With the default, movePosition returns true for a
+        // closed task without moving it. Kanboard's own API passes false too.
+        // A swimlane of 0 tells movePosition to keep the task's swimlane.
+        return (bool) $this->container['taskPositionModel']->movePosition(
+            (int) $task['project_id'],
+            (int) $task['id'],
+            $columnId,
+            1,
+            $swimlaneId ?? 0,
+            true,
+            false
+        );
     }
 
     // -----------------------------------------------------------------------

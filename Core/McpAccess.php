@@ -252,10 +252,23 @@ class McpAccess
     }
 
     /**
-     * Custom roles with the task_move restriction cannot move tasks.
+     * Whether the token user may move the task from its current column to
+     * $dstColumnId. Built-in member and manager roles are not restricted here.
+     *
+     * For a custom role:
+     *   - task_move blocks every move, including a swimlane change inside one
+     *     column. Kanboard's ProjectRoleHelper::canMoveTask() lets a same-column
+     *     move through; this is stricter on purpose.
+     *   - Column move restrictions are an allow-list of column pairs, valid in
+     *     both directions. A role with none may move between any columns.
+     *   - A pair flagged only_assigned applies only to tasks assigned to the
+     *     token user.
+     *
+     * @param array<string,mixed> $task  Row from taskFinderModel->getById()
      */
-    public function canMoveTask(int $projectId): bool
+    public function canMoveTask(array $task, int $dstColumnId): bool
     {
+        $projectId = (int) $task['project_id'];
         if (!$this->canWriteToProject($projectId)) {
             return false;
         }
@@ -265,7 +278,35 @@ class McpAccess
             return true;
         }
 
-        return !$this->hasProjectRestriction($projectId, $role, ProjectRoleRestrictionModel::RULE_TASK_MOVE);
+        if ($this->hasProjectRestriction($projectId, $role, ProjectRoleRestrictionModel::RULE_TASK_MOVE)) {
+            return false;
+        }
+
+        $srcColumnId = (int) $task['column_id'];
+        if ($srcColumnId === $dstColumnId) {
+            return true;
+        }
+
+        $allowedPairs = $this->container['columnMoveRestrictionModel']->getSortableColumns($projectId, $role);
+        if (empty($allowedPairs)) {
+            return true;
+        }
+
+        foreach ($allowedPairs as $pair) {
+            $pairSrc = (int) ($pair['src_column_id'] ?? 0);
+            $pairDst = (int) ($pair['dst_column_id'] ?? 0);
+            $matches = ($pairSrc === $srcColumnId && $pairDst === $dstColumnId)
+                || ($pairSrc === $dstColumnId && $pairDst === $srcColumnId);
+            if (!$matches) {
+                continue;
+            }
+
+            if (empty($pair['only_assigned']) || (int) ($task['owner_id'] ?? 0) === $this->userId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

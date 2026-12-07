@@ -26,4 +26,6 @@ Eight tools cover projects and tasks.
 
 `create_task`, `update_task`, and `move_task` need project member, project manager, or a custom project role that Kanboard still allows to change tasks. App admins can use them on every active project.
 
+`update_task` and `move_task` can move a task to another column. Closed tasks can be moved too. For a custom project role, that role's column move restrictions are enforced.
+
 `delete_task` is narrower. A project member can delete tasks they created. A project manager can delete any task in the project. A custom role follows the same task access as a member, minus that role's Kanboard restrictions.
