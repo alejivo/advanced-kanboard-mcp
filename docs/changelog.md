@@ -9,6 +9,8 @@ description: Changes in each Advanced Kanboard MCP release.
 ## v1.2.6
 
 - **Task swimlanes.** `create_task`, `update_task`, and `move_task` accept `swimlane_id`. A disabled swimlane is rejected, and a closed task moves with the swimlane.
+- **Swimlane list.** `get_swimlanes` returns active swimlanes only. Set `include_inactive` to true to include disabled swimlanes.
+- **Column moves.** A custom project role that has column move restrictions is Forbidden outside that allow-list.
 
 ## v1.2.5
 

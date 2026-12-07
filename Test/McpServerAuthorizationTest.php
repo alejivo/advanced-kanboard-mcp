@@ -465,6 +465,31 @@ class McpServerAuthorizationTest extends McpTestCase
         }
     }
 
+    public function testCreateTaskReportsFailureWhenCreationReturnsNoId(): void
+    {
+        $projectId = $this->createProject('Create returns no id');
+        $memberId = $this->createUser('create-fail-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['create_task']);
+
+        unset($this->container['taskCreationModel']);
+        $this->container['taskCreationModel'] = new class {
+            public function create(array $values)
+            {
+                return 0;
+            }
+        };
+
+        $response = $this->callTool($memberId, 'create_task', [
+            'project_id' => $projectId,
+            'title' => 'Will not exist',
+        ]);
+        $this->assertArrayNotHasKey('error', $response);
+        $this->assertTrue($response['result']['isError']);
+        $this->assertSame('Could not create task', $response['result']['content'][0]['text']);
+        $this->assertSame(0, (int) $this->container['db']->table(TaskModel::TABLE)->eq('project_id', $projectId)->count());
+    }
+
     public function testCreateTaskRejectsForeignAndUnknownSwimlane(): void
     {
         $projectId = $this->createProject('Own swimlane project');
@@ -898,6 +923,107 @@ class McpServerAuthorizationTest extends McpTestCase
         $this->assertTrue($this->container['taskStatusModel']->isClosed($laneTaskId));
     }
 
+    public function testMoveTaskAlreadyAtTheTopReportsSuccess(): void
+    {
+        $projectId = $this->createProject('Already at top');
+        $memberId = $this->createUser('top-move-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['move_task']);
+
+        $columns = $this->columnIds($projectId);
+        $this->assertGreaterThanOrEqual(2, count($columns));
+
+        $closedId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Closed at top',
+            'project_id' => $projectId,
+            'column_id' => $columns[0],
+        ]);
+        $this->assertSame(1, (int) $this->container['taskFinderModel']->getById($closedId)['position']);
+        $this->assertTrue($this->container['taskStatusModel']->close($closedId));
+        $beforeClosed = $this->container['taskFinderModel']->getById($closedId);
+
+        $closed = $this->decodeToolResult($this->callTool($memberId, 'move_task', [
+            'project_id' => $projectId,
+            'task_id' => $closedId,
+            'column_id' => $columns[0],
+        ]));
+        $this->assertTrue((bool) $closed['success']);
+        $this->assertSame($beforeClosed, $this->container['taskFinderModel']->getById($closedId));
+
+        $openTopId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Open at top',
+            'project_id' => $projectId,
+            'column_id' => $columns[1],
+        ]);
+        $openLowerId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Open below',
+            'project_id' => $projectId,
+            'column_id' => $columns[1],
+        ]);
+        $this->assertSame(1, (int) $this->container['taskFinderModel']->getById($openTopId)['position']);
+        $this->assertSame(2, (int) $this->container['taskFinderModel']->getById($openLowerId)['position']);
+
+        $openTop = $this->decodeToolResult($this->callTool($memberId, 'move_task', [
+            'project_id' => $projectId,
+            'task_id' => $openTopId,
+            'column_id' => $columns[1],
+        ]));
+        $this->assertTrue((bool) $openTop['success']);
+        $this->assertSame(1, (int) $this->container['taskFinderModel']->getById($openTopId)['position']);
+        $this->assertSame(2, (int) $this->container['taskFinderModel']->getById($openLowerId)['position']);
+
+        $openLower = $this->decodeToolResult($this->callTool($memberId, 'move_task', [
+            'project_id' => $projectId,
+            'task_id' => $openLowerId,
+            'column_id' => $columns[1],
+        ]));
+        $this->assertTrue((bool) $openLower['success']);
+        $this->assertSame(1, (int) $this->container['taskFinderModel']->getById($openLowerId)['position']);
+        $this->assertSame($columns[1], (int) $this->container['taskFinderModel']->getById($openLowerId)['column_id']);
+        $this->assertSame(2, (int) $this->container['taskFinderModel']->getById($openTopId)['position']);
+    }
+
+    public function testUpdateTaskReportsTheMoveWhenTheFieldUpdateFails(): void
+    {
+        $projectId = $this->createProject('Move then field failure');
+        $memberId = $this->createUser('partial-update-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['update_task']);
+
+        $columns = $this->columnIds($projectId);
+        $this->assertGreaterThanOrEqual(2, count($columns));
+        $taskId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Original title',
+            'project_id' => $projectId,
+            'column_id' => $columns[0],
+        ]);
+
+        unset($this->container['taskModificationModel']);
+        $this->container['taskModificationModel'] = new class {
+            public function update(array $values, $fire_events = true)
+            {
+                return false;
+            }
+        };
+
+        $response = $this->callTool($memberId, 'update_task', [
+            'task_id' => $taskId,
+            'column_id' => $columns[1],
+            'title' => 'New title',
+        ]);
+        $this->assertArrayNotHasKey('error', $response);
+        $this->assertTrue($response['result']['isError']);
+        $this->assertSame(
+            'The task was already moved, but the title or description could not be updated',
+            $response['result']['content'][0]['text']
+        );
+
+        $task = $this->container['taskFinderModel']->getById($taskId);
+        $this->assertSame($columns[1], (int) $task['column_id']);
+        $this->assertSame(1, (int) $task['position']);
+        $this->assertSame('Original title', $task['title']);
+    }
+
     public function testCustomRoleColumnAllowListAllowsOnlyThatPair(): void
     {
         $projectId = $this->createProject('Allow list board');
@@ -1109,5 +1235,25 @@ class McpServerAuthorizationTest extends McpTestCase
         $expected = [$activeId, $disabledId];
         sort($expected);
         $this->assertSame($expected, $ids);
+    }
+
+    public function testGetSwimlanesRejectsNonBooleanIncludeInactive(): void
+    {
+        $projectId = $this->createProject('Bad include inactive');
+        $viewerId = $this->createUser('bad-include-viewer');
+        $this->addMember($projectId, $viewerId, Role::PROJECT_VIEWER);
+
+        foreach ([1, 0, 'true', 'yes', null] as $includeInactive) {
+            $response = $this->callTool($viewerId, 'get_swimlanes', [
+                'project_id' => $projectId,
+                'include_inactive' => $includeInactive,
+            ]);
+            $this->assertArrayNotHasKey('error', $response);
+            $this->assertTrue($response['result']['isError']);
+            $this->assertSame(
+                'Invalid arguments: include_inactive must be a boolean',
+                $response['result']['content'][0]['text']
+            );
+        }
     }
 }

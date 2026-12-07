@@ -664,7 +664,16 @@ class McpServer extends Base
                     return $this->createSuccessResponse(['success' => true], $id);
                 }
 
+                // movePosition commits on its own, so a later field update cannot
+                // undo the move. A false result here is not a failed move.
                 $ok = $this->container['taskModificationModel']->update($taskData);
+                if ($moved && !$ok) {
+                    return $this->createToolExecutionErrorResponse(
+                        'The task was already moved, but the title or description could not be updated',
+                        $id
+                    );
+                }
+
                 return $this->createSuccessResponse(['success' => $ok], $id);
 
             // ----------------------------------------------------------------
@@ -1499,6 +1508,17 @@ class McpServer extends Base
      */
     private function moveTaskToTop(array $task, int $columnId, ?int $swimlaneId): bool
     {
+        // Already at the top: movePosition returns false and writes nothing.
+        // A null swimlane keeps the task's current one.
+        $targetSwimlaneId = $swimlaneId ?? (int) $task['swimlane_id'];
+        if (
+            $columnId === (int) $task['column_id']
+            && $targetSwimlaneId === (int) $task['swimlane_id']
+            && (int) $task['position'] === 1
+        ) {
+            return true;
+        }
+
         // $onlyOpen is false. With the default, movePosition returns true for a
         // closed task without moving it. Kanboard's own API passes false too.
         // A swimlane of 0 tells movePosition to keep the task's swimlane.
