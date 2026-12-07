@@ -30,7 +30,7 @@ Every tool call is checked against the token user's Kanboard permissions.
 | --- | --- |
 | Project viewer | Read-only: `get_projects`, `get_tasks`, `get_task_details`, `get_columns`, `get_categories`, `get_swimlanes`, `get_task_comments`, `get_users`, and the two read resources. |
 | Project member | Viewer rights, plus task create, update, move, comment, assign, and due date. Delete only tasks they created. |
-| Custom project role | The same task access as a member, minus that role's Kanboard restrictions. |
+| Custom project role | The same task access as a member, minus that role's Kanboard restrictions. Its column move restrictions are enforced on task moves. |
 | Project manager | Member rights, plus delete any task, and full column, category, and swimlane changes. |
 | App manager | Can `create_project`. Project access follows normal membership. Board tools stay unavailable unless they are also a project manager or an app admin. |
 | App admin | Project manager on every active project. Also `create_project` and `get_users` across all users. |
