@@ -39,9 +39,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/release.sh
 
-      # The plugin token cannot push to the website fork. KANBOARD_WEBSITE_TOKEN
-      # needs contents write on alejivo/kanboard-website and permission to open
-      # pull requests on kanboard/website.
+      # KANBOARD_WEBSITE_TOKEN is a classic PAT with public_repo and workflow.
+      # workflow is what lets the job fast-forward the fork when kanboard/website
+      # changes a file under .github/workflows. The plugin commit itself only
+      # edits plugins.json.
       - name: Open the directory pull request
         if: steps.publish.outputs.published == 'true'
         env:

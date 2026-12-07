@@ -2,6 +2,9 @@
 # After a GitHub release, open or update a pull request on kanboard/website
 # so plugins.json points at that zip. Kanboard does not watch GitHub releases.
 # Requires GH_TOKEN (KANBOARD_WEBSITE_TOKEN) and RELEASE_VERSION.
+# The token is a classic PAT with public_repo and workflow. workflow is
+# required when kanboard/website has changed a file under .github/workflows
+# and the fork still has to receive that commit.
 # --rewrite <plugins.json> <version> <download-url> <YYYY-MM-DD> edits one file and exits.
 set -euo pipefail
 
@@ -101,7 +104,7 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 if [[ -z "${GH_TOKEN:-}" ]]; then
-  echo "KANBOARD_WEBSITE_TOKEN is empty. Create a fine-grained token that can push to the kanboard-website fork and open pull requests on kanboard/website, then save it as the KANBOARD_WEBSITE_TOKEN secret." >&2
+  echo "KANBOARD_WEBSITE_TOKEN is empty. Save a classic token with the public_repo and workflow scopes as that Actions secret." >&2
   exit 1
 fi
 
@@ -129,28 +132,48 @@ cd "$workdir/repo"
 git remote add upstream "https://github.com/${upstream_repo}.git"
 git fetch upstream main
 
-selected_ref=""
-selected_number=""
-while IFS=$'\t' read -r number ref; do
-  [[ -z "$ref" ]] && continue
-  git fetch origin "$ref"
-  if git show "FETCH_HEAD:plugins.json" | grep -q "\"${plugin_key}\""; then
-    selected_number="$number"
-    selected_ref="$ref"
-    break
+# A push that carries a different .github/workflows file than the fork's
+# default branch is rejected unless the token has the workflow scope.
+# Fast-forward main first, then commit only plugins.json on top of it.
+push_ref() {
+  local spec="$1"
+  shift
+  local err
+  if err="$(GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 git push "$@" origin "$spec" 2>&1)"; then
+    printf '%s\n' "$err"
+    return 0
   fi
-done < <(gh pr list --repo "$upstream_repo" --author "$owner" --state open --limit 20 --json number,headRefName \
-  | python3 -c 'import json,sys
-for pr in json.load(sys.stdin):
-    print(f"{pr[\"number\"]}\t{pr[\"headRefName\"]}")')
+  printf '%s\n' "$err" >&2
+  if [[ "$err" == *"workflow"* ]]; then
+    echo "Add the workflow scope to the classic token in KANBOARD_WEBSITE_TOKEN, then rerun this job. kanboard/website changed a file under .github/workflows, and GitHub rejects that push without the workflow scope." >&2
+  fi
+  return 1
+}
 
-if [[ -n "$selected_ref" ]]; then
-  git checkout -B "$selected_ref" FETCH_HEAD
-  ref="$selected_ref"
-else
-  ref="registry/${plugin_key}-v${version}"
-  git checkout -B "$ref" upstream/main
+fork_main="$(git rev-parse origin/main)"
+upstream_main="$(git rev-parse upstream/main)"
+if [[ "$fork_main" != "$upstream_main" ]]; then
+  if git merge-base --is-ancestor "$fork_main" "$upstream_main"; then
+    push_ref "${upstream_main}:refs/heads/main"
+  else
+    echo "${fork_repo} main has commits that are not in ${upstream_repo}. This fork is only for the plugin directory update." >&2
+    exit 1
+  fi
 fi
+
+# Reuse the open directory pull request for this plugin, if there is one.
+pr_line="$(gh pr list --repo "$upstream_repo" --author "$owner" --state open --limit 20 \
+  --json number,headRefName,title \
+  --jq "first(.[] | select(.headRefName | startswith(\"registry/${plugin_key}-\")) | [.number, .headRefName] | @tsv)")"
+selected_number=""
+ref="registry/${plugin_key}-v${version}"
+if [[ -n "$pr_line" && "$pr_line" != "null" ]]; then
+  selected_number="${pr_line%%$'\t'*}"
+  ref="${pr_line#*$'\t'}"
+  git fetch origin "refs/heads/${ref}:refs/remotes/origin/${ref}"
+fi
+
+git checkout -B "$ref" upstream/main
 
 rewrite_plugins_json plugins.json "$version" "$download" "$updated"
 if git diff --quiet -- plugins.json; then
@@ -166,8 +189,11 @@ python3 scripts/validate-plugins.py
 git add plugins.json
 git -c user.name='alejivo' -c user.email='contact@alejivo.com' -c commit.gpgsign=false \
   commit -m "$title"
-GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 \
-  git push origin "HEAD:refs/heads/${ref}"
+if git show-ref --verify --quiet "refs/remotes/origin/${ref}"; then
+  push_ref "HEAD:refs/heads/${ref}" --force-with-lease="refs/heads/${ref}:refs/remotes/origin/${ref}"
+else
+  push_ref "HEAD:refs/heads/${ref}"
+fi
 
 if [[ -n "$selected_number" ]]; then
   echo "Updated https://github.com/${upstream_repo}/pull/${selected_number}"

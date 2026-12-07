@@ -160,6 +160,11 @@ main() {
     && git cat-file -e "${before}^{commit}" 2>/dev/null \
     && ! plugin_archive_changed "$before"; then
     echo "This push does not change the plugin archive; not publishing a release"
+    archive_version="$(read_version)"
+    if git rev-parse -q --verify "refs/tags/v${archive_version}" >/dev/null; then
+      mark_directory_update "$archive_version"
+      echo "Release v${archive_version} already exists; the directory pull request will be updated."
+    fi
     exit 0
   fi
 
