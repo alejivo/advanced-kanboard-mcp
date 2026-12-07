@@ -114,6 +114,23 @@ fork_repo="${owner}/kanboard-website"
 download="https://github.com/${source_repo}/releases/download/v${version}/${plugin_key}-${version}.zip"
 updated="$(date -u +%Y-%m-%d)"
 title="Update ${plugin_key} to v${version}"
+pr_body() {
+  cat <<EOF
+## Summary
+- Point the Kanboard plugin directory at ${plugin_key} ${version}.
+- The download is the v${version} release archive published by the plugin release job.
+
+## Test plan
+- [ ] \`python3 scripts/validate-plugins.py\` passes
+- [ ] The download URL returns \`${plugin_key}-${version}.zip\`
+
+EOF
+}
+
+# A reused pull request keeps its first title. Later releases must replace it.
+refresh_pull_request() {
+  gh pr edit "$1" --repo "$upstream_repo" --title "$title" --body "$(pr_body)"
+}
 
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
@@ -178,6 +195,7 @@ git checkout -B "$ref" upstream/main
 rewrite_plugins_json plugins.json "$version" "$download" "$updated"
 if git diff --quiet -- plugins.json; then
   if [[ -n "$selected_number" ]]; then
+    refresh_pull_request "$selected_number"
     echo "Pull request #${selected_number} already lists v${version}"
   else
     echo "kanboard/website main already lists v${version}"
@@ -196,18 +214,9 @@ else
 fi
 
 if [[ -n "$selected_number" ]]; then
+  refresh_pull_request "$selected_number"
   echo "Updated https://github.com/${upstream_repo}/pull/${selected_number}"
   exit 0
 fi
 
-gh pr create --repo "$upstream_repo" --base main --head "${owner}:${ref}" --title "$title" --body "$(cat <<EOF
-## Summary
-- Point the Kanboard plugin directory at ${plugin_key} ${version}.
-- The download is the v${version} release archive published by the plugin release job.
-
-## Test plan
-- [ ] \`python3 scripts/validate-plugins.py\` passes
-- [ ] The download URL returns \`${plugin_key}-${version}.zip\`
-
-EOF
-)"
+gh pr create --repo "$upstream_repo" --base main --head "${owner}:${ref}" --title "$title" --body "$(pr_body)"
