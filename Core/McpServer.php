@@ -6,6 +6,7 @@ namespace Kanboard\Plugin\AdvancedModelContextProtocol\Core;
 use Kanboard\Core\Base;
 use Kanboard\Core\Security\Role;
 use Kanboard\Model\ColumnModel;
+use Kanboard\Model\SwimlaneModel;
 use Kanboard\Model\TaskModel;
 use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpEndpointGatewayModel;
 use InvalidArgumentException;
@@ -641,12 +642,16 @@ class McpServer extends Base
 
                     unset($taskData['column_id']);
                     $targetColumn = $authorizedColumnId ?? (int) $task['column_id'];
+                    // $onlyOpen is false. The default returns true for a closed
+                    // task without writing, which would also drop column_id.
                     $moved = $this->container['taskPositionModel']->movePosition(
                         (int) $task['project_id'],
                         $taskId,
                         $targetColumn,
                         1,
-                        $swimlaneId
+                        $swimlaneId,
+                        true,
+                        false
                     );
                     if (!$moved) {
                         return $this->createSuccessResponse(['success' => false], $id);
@@ -1495,7 +1500,8 @@ class McpServer extends Base
      * Resolve an optional swimlane that must belong to the given project.
      *
      * An omitted key is not an error. A present value must be a positive integer
-     * and a swimlane of $projectId. Unknown and cross-project ids are Forbidden.
+     * and an active swimlane of $projectId. Unknown and cross-project ids are
+     * Forbidden. A disabled swimlane is a tool error.
      *
      * @param array<string,mixed> $args
      * @return array{0:int|null,1:array<string,mixed>|null}
@@ -1514,6 +1520,9 @@ class McpServer extends Base
         $swimlane = $this->access->authorizeSwimlane($swimlaneId);
         if ($swimlane === null || (int) $swimlane['project_id'] !== $projectId) {
             return [null, $this->forbiddenResponse($id)];
+        }
+        if ((int) $swimlane['is_active'] !== SwimlaneModel::ACTIVE) {
+            return [null, $this->createToolExecutionErrorResponse('The swimlane is disabled', $id)];
         }
 
         return [$swimlaneId, null];
