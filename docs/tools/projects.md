@@ -14,11 +14,11 @@ Eight tools cover projects and tasks.
 | `get_projects` | List the projects you can see | "Show me all my projects" |
 | `create_project` | Create a project (app admin or app manager) | "Create a new project called Mobile App" |
 | `get_tasks` | List tasks in a project | "List all tasks in the Marketing project" |
-| `create_task` | Create a task | "Add a task to implement user authentication" |
-| `update_task` | Change a task | "Update the login task description" |
+| `create_task` | Create a task, optionally in a swimlane of the same project | "Add a task to implement user authentication" |
+| `update_task` | Change a task, optionally its swimlane in the same project | "Update the login task description" |
 | `delete_task` | Remove a task | "Delete the obsolete testing task" |
 | `get_task_details` | Read one task in full | "Show me full details for task #123" |
-| `move_task` | Move a task to another column | "Move the API task to the Done column" |
+| `move_task` | Move a task to another column and, optionally, another swimlane in the same project | "Move the API task to the Done column" |
 
 `get_projects`, `get_tasks`, and `get_task_details` are read tools. They return only boards the token user can see.
 

@@ -397,4 +397,397 @@ class McpServerAuthorizationTest extends McpTestCase
         ]));
         $this->assertGreaterThan(0, (int) $created['task_id']);
     }
+
+    public function testMemberNotManagerCreatesTaskInSecondSwimlane(): void
+    {
+        $projectId = $this->createProject('Second swimlane create');
+        $memberId = $this->createUser('swimlane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['create_task']);
+
+        $firstSwimlaneId = (int) $this->container['swimlaneModel']->getFirstActiveSwimlaneId($projectId);
+        $secondSwimlaneId = (int) $this->container['swimlaneModel']->create($projectId, 'Second');
+        $this->assertGreaterThan(0, $secondSwimlaneId);
+        $this->assertNotSame($firstSwimlaneId, $secondSwimlaneId);
+
+        $created = $this->decodeToolResult($this->callTool($memberId, 'create_task', [
+            'project_id' => $projectId,
+            'title' => 'In the second lane',
+            'swimlane_id' => $secondSwimlaneId,
+        ]));
+        $this->assertGreaterThan(0, (int) $created['task_id']);
+
+        $task = $this->container['taskFinderModel']->getById((int) $created['task_id']);
+        $this->assertSame($secondSwimlaneId, (int) $task['swimlane_id']);
+        $this->assertNotSame($firstSwimlaneId, (int) $task['swimlane_id']);
+    }
+
+    public function testCreateTaskWithoutSwimlaneIdUsesFirstActiveSwimlane(): void
+    {
+        $projectId = $this->createProject('Default swimlane create');
+        $memberId = $this->createUser('default-lane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['create_task']);
+
+        $firstSwimlaneId = (int) $this->container['swimlaneModel']->getFirstActiveSwimlaneId($projectId);
+        $secondSwimlaneId = (int) $this->container['swimlaneModel']->create($projectId, 'Second');
+        $this->assertNotSame($firstSwimlaneId, $secondSwimlaneId);
+
+        $created = $this->decodeToolResult($this->callTool($memberId, 'create_task', [
+            'project_id' => $projectId,
+            'title' => 'No lane given',
+        ]));
+
+        $task = $this->container['taskFinderModel']->getById((int) $created['task_id']);
+        $this->assertSame($firstSwimlaneId, (int) $task['swimlane_id']);
+    }
+
+    public function testCreateTaskRejectsNonPositiveSwimlaneId(): void
+    {
+        $projectId = $this->createProject('Invalid swimlane create');
+        $memberId = $this->createUser('invalid-lane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['create_task']);
+
+        foreach ([0, -1, 1.5, '', 'lane'] as $swimlaneId) {
+            $response = $this->callTool($memberId, 'create_task', [
+                'project_id' => $projectId,
+                'title' => 'Rejected',
+                'swimlane_id' => $swimlaneId,
+            ]);
+            $this->assertArrayNotHasKey('error', $response);
+            $this->assertTrue($response['result']['isError']);
+            $this->assertSame(
+                'Invalid arguments: swimlane_id must be a positive integer',
+                $response['result']['content'][0]['text']
+            );
+            $this->assertSame(0, (int) $this->container['db']->table(TaskModel::TABLE)->eq('project_id', $projectId)->count());
+        }
+    }
+
+    public function testCreateTaskRejectsForeignAndUnknownSwimlane(): void
+    {
+        $projectId = $this->createProject('Own swimlane project');
+        $otherProjectId = $this->createProject('Other swimlane project');
+        $memberId = $this->createUser('foreign-lane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->addMember($otherProjectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['create_task']);
+
+        $foreignSwimlaneId = (int) $this->container['swimlaneModel']->getFirstActiveSwimlaneId($otherProjectId);
+        $unknownSwimlaneId = 900000001;
+        $this->assertEmpty($this->container['swimlaneModel']->getById($unknownSwimlaneId));
+
+        foreach ([$foreignSwimlaneId, $unknownSwimlaneId] as $swimlaneId) {
+            $this->assertForbiddenTool($this->callTool($memberId, 'create_task', [
+                'project_id' => $projectId,
+                'title' => 'Should not exist',
+                'swimlane_id' => $swimlaneId,
+            ]));
+            $this->assertSame(0, (int) $this->container['db']->table(TaskModel::TABLE)->eq('project_id', $projectId)->count());
+        }
+    }
+
+    public function testMoveTaskSetsSwimlaneAndOmittingItLeavesSwimlaneUnchanged(): void
+    {
+        $projectId = $this->createProject('Move swimlane');
+        $memberId = $this->createUser('move-lane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['move_task']);
+
+        $firstSwimlaneId = (int) $this->container['swimlaneModel']->getFirstActiveSwimlaneId($projectId);
+        $secondSwimlaneId = (int) $this->container['swimlaneModel']->create($projectId, 'Second');
+        $columns = array_values($this->container['columnModel']->getAll($projectId));
+        $this->assertGreaterThanOrEqual(2, count($columns));
+        $columnId = (int) $columns[0]['id'];
+        $otherColumnId = (int) $columns[1]['id'];
+
+        $movedLaneId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Change lane',
+            'project_id' => $projectId,
+            'column_id' => $columnId,
+            'creator_id' => $memberId,
+        ]);
+        $keptLaneId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Keep lane',
+            'project_id' => $projectId,
+            'column_id' => $columnId,
+            'creator_id' => $memberId,
+        ]);
+
+        $moved = $this->decodeToolResult($this->callTool($memberId, 'move_task', [
+            'project_id' => $projectId,
+            'task_id' => $movedLaneId,
+            'column_id' => $columnId,
+            'swimlane_id' => $secondSwimlaneId,
+        ]));
+        $this->assertTrue((bool) $moved['success']);
+        $movedTask = $this->container['taskFinderModel']->getById($movedLaneId);
+        $this->assertSame($secondSwimlaneId, (int) $movedTask['swimlane_id']);
+
+        $kept = $this->decodeToolResult($this->callTool($memberId, 'move_task', [
+            'project_id' => $projectId,
+            'task_id' => $keptLaneId,
+            'column_id' => $otherColumnId,
+        ]));
+        $this->assertTrue((bool) $kept['success']);
+        $keptTask = $this->container['taskFinderModel']->getById($keptLaneId);
+        $this->assertSame($firstSwimlaneId, (int) $keptTask['swimlane_id']);
+        $this->assertSame($otherColumnId, (int) $keptTask['column_id']);
+    }
+
+    public function testUpdateTaskSwimlaneIdMovesTheTask(): void
+    {
+        $projectId = $this->createProject('Update swimlane');
+        $memberId = $this->createUser('update-lane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['update_task']);
+
+        $secondSwimlaneId = (int) $this->container['swimlaneModel']->create($projectId, 'Second');
+        $taskId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Lane only',
+            'project_id' => $projectId,
+            'creator_id' => $memberId,
+        ]);
+        $this->assertTrue($this->container['db']->table(TaskModel::TABLE)->eq('id', $taskId)->update([
+            'date_moved' => 1,
+        ]));
+
+        $updated = $this->decodeToolResult($this->callTool($memberId, 'update_task', [
+            'task_id' => $taskId,
+            'swimlane_id' => $secondSwimlaneId,
+        ]));
+        $this->assertTrue((bool) $updated['success']);
+
+        $task = $this->container['taskFinderModel']->getById($taskId);
+        $this->assertSame($secondSwimlaneId, (int) $task['swimlane_id']);
+        $this->assertSame('Lane only', $task['title']);
+        $this->assertGreaterThan(1, (int) $task['date_moved']);
+    }
+
+    public function testUpdateTaskMovesAClosedTaskToAnotherSwimlaneAndColumn(): void
+    {
+        $projectId = $this->createProject('Closed task swimlane');
+        $memberId = $this->createUser('closed-lane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['update_task']);
+
+        $columns = array_values($this->container['columnModel']->getAll($projectId));
+        $sourceColumnId = (int) $columns[0]['id'];
+        $targetColumnId = (int) $columns[1]['id'];
+        $secondSwimlaneId = (int) $this->container['swimlaneModel']->create($projectId, 'Second');
+        $taskId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Closed card',
+            'project_id' => $projectId,
+            'column_id' => $sourceColumnId,
+            'creator_id' => $memberId,
+        ]);
+        $this->assertTrue($this->container['taskStatusModel']->close($taskId));
+
+        $updated = $this->decodeToolResult($this->callTool($memberId, 'update_task', [
+            'task_id' => $taskId,
+            'column_id' => $targetColumnId,
+            'swimlane_id' => $secondSwimlaneId,
+        ]));
+        $this->assertTrue((bool) $updated['success']);
+
+        $task = $this->container['taskFinderModel']->getById($taskId);
+        $this->assertSame(TaskModel::STATUS_CLOSED, (int) $task['is_active']);
+        $this->assertSame($secondSwimlaneId, (int) $task['swimlane_id']);
+        $this->assertSame($targetColumnId, (int) $task['column_id']);
+    }
+
+    public function testCreateAndMoveRejectADisabledSwimlane(): void
+    {
+        $projectId = $this->createProject('Disabled swimlane');
+        $memberId = $this->createUser('disabled-lane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['create_task', 'move_task']);
+
+        $disabledSwimlaneId = (int) $this->container['swimlaneModel']->create($projectId, 'Hidden');
+        $this->assertTrue($this->container['swimlaneModel']->disable($projectId, $disabledSwimlaneId));
+        $columnId = (int) $this->container['columnModel']->getFirstColumnId($projectId);
+
+        $created = $this->callTool($memberId, 'create_task', [
+            'project_id' => $projectId,
+            'title' => 'Should stay off the board',
+            'swimlane_id' => $disabledSwimlaneId,
+        ]);
+        $this->assertTrue($created['result']['isError']);
+        $this->assertSame('The swimlane is disabled', $created['result']['content'][0]['text']);
+        $this->assertSame(0, (int) $this->container['db']->table(TaskModel::TABLE)->eq('project_id', $projectId)->count());
+
+        $taskId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Visible card',
+            'project_id' => $projectId,
+            'column_id' => $columnId,
+            'creator_id' => $memberId,
+        ]);
+        $before = $this->container['taskFinderModel']->getById($taskId);
+
+        $moved = $this->callTool($memberId, 'move_task', [
+            'project_id' => $projectId,
+            'task_id' => $taskId,
+            'column_id' => $columnId,
+            'swimlane_id' => $disabledSwimlaneId,
+        ]);
+        $this->assertTrue($moved['result']['isError']);
+        $this->assertSame('The swimlane is disabled', $moved['result']['content'][0]['text']);
+        $this->assertSame($before, $this->container['taskFinderModel']->getById($taskId));
+    }
+
+    public function testUpdateTaskSameSwimlaneDoesNotChangePosition(): void
+    {
+        $projectId = $this->createProject('Same swimlane update');
+        $memberId = $this->createUser('same-lane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['update_task']);
+
+        $swimlaneId = (int) $this->container['swimlaneModel']->getFirstActiveSwimlaneId($projectId);
+        $columnId = (int) $this->container['columnModel']->getFirstColumnId($projectId);
+        $this->container['taskCreationModel']->create([
+            'title' => 'First',
+            'project_id' => $projectId,
+            'column_id' => $columnId,
+            'swimlane_id' => $swimlaneId,
+        ]);
+        $secondId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Second',
+            'project_id' => $projectId,
+            'column_id' => $columnId,
+            'swimlane_id' => $swimlaneId,
+        ]);
+        $before = $this->container['taskFinderModel']->getById($secondId);
+        $this->assertSame(2, (int) $before['position']);
+
+        $updated = $this->decodeToolResult($this->callTool($memberId, 'update_task', [
+            'task_id' => $secondId,
+            'title' => 'Second renamed',
+            'swimlane_id' => $swimlaneId,
+        ]));
+        $this->assertTrue((bool) $updated['success']);
+
+        $after = $this->container['taskFinderModel']->getById($secondId);
+        $this->assertSame($swimlaneId, (int) $after['swimlane_id']);
+        $this->assertSame(2, (int) $after['position']);
+        $this->assertSame('Second renamed', $after['title']);
+    }
+
+    public function testUpdateTaskColumnAndSwimlaneShareOneMove(): void
+    {
+        $projectId = $this->createProject('Column and swimlane');
+        $memberId = $this->createUser('both-move-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['update_task']);
+
+        $firstSwimlaneId = (int) $this->container['swimlaneModel']->getFirstActiveSwimlaneId($projectId);
+        $secondSwimlaneId = (int) $this->container['swimlaneModel']->create($projectId, 'Second');
+        $columns = array_values($this->container['columnModel']->getAll($projectId));
+        $this->assertGreaterThanOrEqual(2, count($columns));
+        $sourceColumnId = (int) $columns[0]['id'];
+        $targetColumnId = (int) $columns[1]['id'];
+
+        $movingId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Moving',
+            'project_id' => $projectId,
+            'column_id' => $sourceColumnId,
+            'swimlane_id' => $firstSwimlaneId,
+        ]);
+        $stayingId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Staying',
+            'project_id' => $projectId,
+            'column_id' => $sourceColumnId,
+            'swimlane_id' => $firstSwimlaneId,
+        ]);
+        $this->assertTrue($this->container['db']->table(TaskModel::TABLE)->eq('id', $movingId)->update([
+            'date_moved' => 1,
+        ]));
+
+        $updated = $this->decodeToolResult($this->callTool($memberId, 'update_task', [
+            'task_id' => $movingId,
+            'column_id' => $targetColumnId,
+            'swimlane_id' => $secondSwimlaneId,
+        ]));
+        $this->assertTrue((bool) $updated['success']);
+
+        $moving = $this->container['taskFinderModel']->getById($movingId);
+        $this->assertSame($secondSwimlaneId, (int) $moving['swimlane_id']);
+        $this->assertSame($targetColumnId, (int) $moving['column_id']);
+        $this->assertGreaterThan(1, (int) $moving['date_moved']);
+
+        $staying = $this->container['taskFinderModel']->getById($stayingId);
+        $this->assertSame($sourceColumnId, (int) $staying['column_id']);
+        $this->assertSame($firstSwimlaneId, (int) $staying['swimlane_id']);
+        $this->assertSame(1, (int) $staying['position']);
+    }
+
+    public function testUpdateAndMoveRejectCrossProjectSwimlane(): void
+    {
+        $projectId = $this->createProject('Task project');
+        $otherProjectId = $this->createProject('Foreign lane project');
+        $memberId = $this->createUser('cross-lane-member');
+        $this->addMember($projectId, $memberId, Role::PROJECT_MEMBER);
+        $this->addMember($otherProjectId, $memberId, Role::PROJECT_MEMBER);
+        $this->enableEndpoints($memberId, ['update_task', 'move_task']);
+
+        $foreignSwimlaneId = (int) $this->container['swimlaneModel']->getFirstActiveSwimlaneId($otherProjectId);
+        $columnId = (int) $this->container['columnModel']->getFirstColumnId($projectId);
+        $taskId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Stays put',
+            'project_id' => $projectId,
+            'column_id' => $columnId,
+            'creator_id' => $memberId,
+        ]);
+        $before = $this->container['taskFinderModel']->getById($taskId);
+
+        $this->assertForbiddenTool($this->callTool($memberId, 'update_task', [
+            'task_id' => $taskId,
+            'swimlane_id' => $foreignSwimlaneId,
+        ]));
+        $this->assertForbiddenTool($this->callTool($memberId, 'move_task', [
+            'project_id' => $projectId,
+            'task_id' => $taskId,
+            'column_id' => $columnId,
+            'swimlane_id' => $foreignSwimlaneId,
+        ]));
+
+        $this->assertSame($before, $this->container['taskFinderModel']->getById($taskId));
+    }
+
+    public function testCustomRoleCannotChangeSwimlaneWhenMoveIsRestricted(): void
+    {
+        $projectId = $this->createProject('Restricted move board');
+        $userId = $this->createUser('custom-mover');
+        $roleId = $this->container['projectRoleModel']->create($projectId, 'Developer');
+        $this->assertNotFalse($roleId);
+        $this->assertNotFalse($this->container['projectRoleRestrictionModel']->create(
+            $projectId,
+            (int) $roleId,
+            ProjectRoleRestrictionModel::RULE_TASK_MOVE
+        ));
+        $this->addMember($projectId, $userId, 'Developer');
+        $this->enableEndpoints($userId, ['update_task', 'move_task']);
+
+        $secondSwimlaneId = (int) $this->container['swimlaneModel']->create($projectId, 'Second');
+        $columnId = (int) $this->container['columnModel']->getFirstColumnId($projectId);
+        $taskId = (int) $this->container['taskCreationModel']->create([
+            'title' => 'Blocked move',
+            'project_id' => $projectId,
+            'column_id' => $columnId,
+        ]);
+        $before = $this->container['taskFinderModel']->getById($taskId);
+
+        $this->assertForbiddenTool($this->callTool($userId, 'update_task', [
+            'task_id' => $taskId,
+            'swimlane_id' => $secondSwimlaneId,
+        ]));
+        $this->assertForbiddenTool($this->callTool($userId, 'move_task', [
+            'project_id' => $projectId,
+            'task_id' => $taskId,
+            'column_id' => $columnId,
+            'swimlane_id' => $secondSwimlaneId,
+        ]));
+
+        $this->assertSame($before, $this->container['taskFinderModel']->getById($taskId));
+    }
 }

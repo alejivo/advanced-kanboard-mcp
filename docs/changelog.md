@@ -6,6 +6,10 @@ description: Changes in each Advanced Kanboard MCP release.
 
 # Changelog
 
+## v1.2.6
+
+- **Task swimlanes.** `create_task`, `update_task`, and `move_task` accept `swimlane_id`. A disabled swimlane is rejected, and a closed task moves with the swimlane.
+
 ## v1.2.5
 
 - **Directory metadata.** `getPluginAuthor()` returns alejivo, and the release archive includes the MIT `LICENSE`.

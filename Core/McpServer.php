@@ -6,6 +6,7 @@ namespace Kanboard\Plugin\AdvancedModelContextProtocol\Core;
 use Kanboard\Core\Base;
 use Kanboard\Core\Security\Role;
 use Kanboard\Model\ColumnModel;
+use Kanboard\Model\SwimlaneModel;
 use Kanboard\Model\TaskModel;
 use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpEndpointGatewayModel;
 use InvalidArgumentException;
@@ -199,6 +200,7 @@ class McpServer extends Base
                         'title'       => ['type' => 'string',  'description' => 'Task title'],
                         'description' => ['type' => 'string',  'description' => 'Task description'],
                         'column_id'   => ['type' => 'integer', 'description' => 'Column ID'],
+                        'swimlane_id' => ['type' => 'integer', 'description' => 'Swimlane ID'],
                     ],
                     'required' => ['project_id', 'title'],
                 ],
@@ -213,6 +215,7 @@ class McpServer extends Base
                         'title'       => ['type' => 'string',  'description' => 'Task title'],
                         'description' => ['type' => 'string',  'description' => 'Task description'],
                         'column_id'   => ['type' => 'integer', 'description' => 'Column ID'],
+                        'swimlane_id' => ['type' => 'integer', 'description' => 'Swimlane ID'],
                     ],
                     'required' => ['task_id'],
                 ],
@@ -228,13 +231,14 @@ class McpServer extends Base
             ],
             [
                 'name'        => 'move_task',
-                'description' => 'Move a task to a different column',
+                'description' => 'Move a task to another column and, optionally, another swimlane in the same project',
                 'inputSchema' => [
                     'type'       => 'object',
                     'properties' => [
-                        'project_id' => ['type' => 'integer', 'description' => 'Project ID'],
-                        'task_id'    => ['type' => 'integer', 'description' => 'Task ID'],
-                        'column_id'  => ['type' => 'integer', 'description' => 'Target column ID'],
+                        'project_id'  => ['type' => 'integer', 'description' => 'Project ID'],
+                        'task_id'     => ['type' => 'integer', 'description' => 'Task ID'],
+                        'column_id'   => ['type' => 'integer', 'description' => 'Target column ID'],
+                        'swimlane_id' => ['type' => 'integer', 'description' => 'Swimlane ID'],
                     ],
                     'required' => ['project_id', 'task_id', 'column_id'],
                 ],
@@ -580,6 +584,14 @@ class McpServer extends Base
                     $taskData['column_id'] = $columnId;
                 }
 
+                [$swimlaneId, $swimlaneError] = $this->resolveOptionalSwimlaneId($args, $projectId, $id);
+                if ($swimlaneError !== null) {
+                    return $swimlaneError;
+                }
+                if ($swimlaneId !== null) {
+                    $taskData['swimlane_id'] = $swimlaneId;
+                }
+
                 $taskId = $this->container['taskCreationModel']->create($taskData);
                 return $this->createSuccessResponse(['task_id' => $taskId], $id);
 
@@ -603,6 +615,7 @@ class McpServer extends Base
                 if (isset($args['title']))       $taskData['title']       = $args['title'];
                 if (isset($args['description'])) $taskData['description'] = $args['description'];
 
+                $authorizedColumnId = null;
                 if (isset($args['column_id'])) {
                     $colId  = (int) $args['column_id'];
                     $column = $this->access->authorizeColumn($colId);
@@ -613,6 +626,41 @@ class McpServer extends Base
                         return $this->forbiddenResponse($id);
                     }
                     $taskData['column_id'] = $colId;
+                    $authorizedColumnId = $colId;
+                }
+
+                [$swimlaneId, $swimlaneError] = $this->resolveOptionalSwimlaneId($args, (int) $task['project_id'], $id);
+                if ($swimlaneError !== null) {
+                    return $swimlaneError;
+                }
+
+                $swimlaneMoved = false;
+                if ($swimlaneId !== null && $swimlaneId !== (int) $task['swimlane_id']) {
+                    if (!$this->access->canMoveTask((int) $task['project_id'])) {
+                        return $this->forbiddenResponse($id);
+                    }
+
+                    unset($taskData['column_id']);
+                    $targetColumn = $authorizedColumnId ?? (int) $task['column_id'];
+                    // $onlyOpen is false. The default returns true for a closed
+                    // task without writing, which would also drop column_id.
+                    $moved = $this->container['taskPositionModel']->movePosition(
+                        (int) $task['project_id'],
+                        $taskId,
+                        $targetColumn,
+                        1,
+                        $swimlaneId,
+                        true,
+                        false
+                    );
+                    if (!$moved) {
+                        return $this->createSuccessResponse(['success' => false], $id);
+                    }
+                    $swimlaneMoved = true;
+                }
+
+                if (count($taskData) === 1 && $swimlaneMoved) {
+                    return $this->createSuccessResponse(['success' => true], $id);
                 }
 
                 $ok = $this->container['taskModificationModel']->update($taskData);
@@ -656,7 +704,16 @@ class McpServer extends Base
                     return $this->forbiddenResponse($id);
                 }
 
-                $ok = $this->container['taskPositionModel']->movePosition($projectId, $taskId, $columnId, 1);
+                [$swimlaneId, $swimlaneError] = $this->resolveOptionalSwimlaneId($args, $projectId, $id);
+                if ($swimlaneError !== null) {
+                    return $swimlaneError;
+                }
+
+                if ($swimlaneId === null) {
+                    $ok = $this->container['taskPositionModel']->movePosition($projectId, $taskId, $columnId, 1);
+                } else {
+                    $ok = $this->container['taskPositionModel']->movePosition($projectId, $taskId, $columnId, 1, $swimlaneId);
+                }
                 return $this->createSuccessResponse(['success' => $ok], $id);
 
             // ----------------------------------------------------------------
@@ -1437,6 +1494,38 @@ class McpServer extends Base
             return null;
         }
         return $this->filterPositiveInteger($args[$key]);
+    }
+
+    /**
+     * Resolve an optional swimlane that must belong to the given project.
+     *
+     * An omitted key is not an error. A present value must be a positive integer
+     * and an active swimlane of $projectId. Unknown and cross-project ids are
+     * Forbidden. A disabled swimlane is a tool error.
+     *
+     * @param array<string,mixed> $args
+     * @return array{0:int|null,1:array<string,mixed>|null}
+     */
+    private function resolveOptionalSwimlaneId(array $args, int $projectId, int|string|null $id): array
+    {
+        if (!array_key_exists('swimlane_id', $args)) {
+            return [null, null];
+        }
+
+        $swimlaneId = $this->requirePositiveInt($args, 'swimlane_id', $id);
+        if ($swimlaneId === null) {
+            return [null, $this->createToolExecutionErrorResponse('Invalid arguments: swimlane_id must be a positive integer', $id)];
+        }
+
+        $swimlane = $this->access->authorizeSwimlane($swimlaneId);
+        if ($swimlane === null || (int) $swimlane['project_id'] !== $projectId) {
+            return [null, $this->forbiddenResponse($id)];
+        }
+        if ((int) $swimlane['is_active'] !== SwimlaneModel::ACTIVE) {
+            return [null, $this->createToolExecutionErrorResponse('The swimlane is disabled', $id)];
+        }
+
+        return [$swimlaneId, null];
     }
 
     private function filterPositiveInteger(mixed $value): ?int
