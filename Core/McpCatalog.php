@@ -37,6 +37,11 @@ final class McpCatalog
         ['name' => 'get_task_details', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
         ['name' => 'get_task_comments', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
         ['name' => 'get_users', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
+        ['name' => 'get_subtasks', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
+        ['name' => 'get_subtask', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
+        ['name' => 'get_task_files', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
+        ['name' => 'get_task_file', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
+        ['name' => 'download_task_file', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
         ['name' => 'kanboard://projects', 'kind' => self::KIND_RESOURCE, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
         ['name' => 'kanboard://users', 'kind' => self::KIND_RESOURCE, 'capability' => self::CAP_READ, 'defaultEnabled' => true, 'group' => self::GROUP_READ],
 
@@ -46,6 +51,11 @@ final class McpCatalog
         ['name' => 'assign_task', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_TASK_WRITE, 'defaultEnabled' => false, 'group' => self::GROUP_TASK],
         ['name' => 'set_task_due_date', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_TASK_WRITE, 'defaultEnabled' => false, 'group' => self::GROUP_TASK],
         ['name' => 'add_task_comment', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_TASK_WRITE, 'defaultEnabled' => false, 'group' => self::GROUP_TASK],
+        ['name' => 'create_subtask', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_TASK_WRITE, 'defaultEnabled' => false, 'group' => self::GROUP_TASK],
+        ['name' => 'update_subtask', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_TASK_WRITE, 'defaultEnabled' => false, 'group' => self::GROUP_TASK],
+        ['name' => 'delete_subtask', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_TASK_WRITE, 'defaultEnabled' => false, 'group' => self::GROUP_TASK],
+        ['name' => 'create_task_file', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_TASK_WRITE, 'defaultEnabled' => false, 'group' => self::GROUP_TASK],
+        ['name' => 'delete_task_file', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_TASK_WRITE, 'defaultEnabled' => false, 'group' => self::GROUP_TASK],
         ['name' => 'delete_task', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_TASK_DELETE, 'defaultEnabled' => false, 'group' => self::GROUP_TASK],
 
         ['name' => 'create_column', 'kind' => self::KIND_TOOL, 'capability' => self::CAP_BOARD, 'defaultEnabled' => false, 'group' => self::GROUP_BOARD],

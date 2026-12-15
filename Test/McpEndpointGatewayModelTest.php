@@ -16,6 +16,8 @@ class McpEndpointGatewayModelTest extends McpTestCase
         $this->assertSame([], $this->grantRows($userId));
         $this->assertTrue($this->gateway()->isEnabled($userId, 'get_projects'));
         $this->assertTrue($this->gateway()->isEnabled($userId, 'get_users'));
+        $this->assertTrue($this->gateway()->isEnabled($userId, 'get_subtasks'));
+        $this->assertTrue($this->gateway()->isEnabled($userId, 'download_task_file'));
         $this->assertTrue($this->gateway()->isEnabled($userId, 'kanboard://projects'));
         $this->assertTrue($this->gateway()->isEnabled($userId, 'kanboard://users'));
         $this->assertFalse($this->gateway()->isEnabled($userId, 'create_task'));
@@ -23,6 +25,44 @@ class McpEndpointGatewayModelTest extends McpTestCase
         $this->assertFalse($this->gateway()->isEnabled($userId, 'create_column'));
         $this->assertFalse($this->gateway()->isEnabled($userId, 'create_project'));
         $this->assertFalse($this->gateway()->isEnabled($userId, 'not_a_real_tool'));
+    }
+
+    public function testVersion7OptsOutNewReadsForUsersWhoAlreadyHaveGrants(): void
+    {
+        $lockedId = $this->createUser('locked-gateway');
+        $freshId = $this->createUser('fresh-after-v7');
+        $this->insertGrant($lockedId, 'get_projects', 1);
+        $this->insertGrant($lockedId, 'create_task', 0);
+
+        $this->assertTrue($this->gateway()->isEnabled($lockedId, 'download_task_file'));
+        $this->runVersion7();
+
+        $this->assertFalse($this->gateway()->isEnabled($lockedId, 'download_task_file'));
+        $this->assertFalse($this->gateway()->isEnabled($lockedId, 'get_subtasks'));
+        $this->assertFalse($this->gateway()->isEnabled($lockedId, 'get_subtask'));
+        $this->assertFalse($this->gateway()->isEnabled($lockedId, 'get_task_files'));
+        $this->assertFalse($this->gateway()->isEnabled($lockedId, 'get_task_file'));
+        $this->assertSame(0, $this->enabledValue($lockedId, 'download_task_file'));
+        $this->assertTrue($this->gateway()->isEnabled($lockedId, 'get_projects'));
+        $this->assertFalse($this->gateway()->isEnabled($lockedId, 'create_task'));
+
+        // Users without grant rows keep the catalog defaults.
+        $this->assertSame([], $this->grantRows($freshId));
+        $this->assertTrue($this->gateway()->isEnabled($freshId, 'download_task_file'));
+        $this->assertTrue($this->gateway()->isEnabled($freshId, 'get_subtasks'));
+    }
+
+    public function testVersion7DoesNotOverwriteAnExistingNewReadGrant(): void
+    {
+        $userId = $this->createUser('kept-download');
+        $this->insertGrant($userId, 'get_projects', 1);
+        $this->insertGrant($userId, 'download_task_file', 1);
+
+        $this->runVersion7();
+
+        $this->assertSame(1, $this->enabledValue($userId, 'download_task_file'));
+        $this->assertTrue($this->gateway()->isEnabled($userId, 'download_task_file'));
+        $this->assertFalse($this->gateway()->isEnabled($userId, 'get_subtasks'));
     }
 
     public function testBackfillEnablesWritesOnlyForExistingTokenUsers(): void
@@ -301,5 +341,10 @@ class McpEndpointGatewayModelTest extends McpTestCase
     private function runVersion4(): void
     {
         \Kanboard\Plugin\AdvancedModelContextProtocol\Schema\version_4($this->container['db']->getConnection());
+    }
+
+    private function runVersion7(): void
+    {
+        \Kanboard\Plugin\AdvancedModelContextProtocol\Schema\version_7($this->container['db']->getConnection());
     }
 }

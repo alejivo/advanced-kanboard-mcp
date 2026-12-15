@@ -9,7 +9,7 @@ use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpTokenModel;
 
 class McpGatewayEnforcementTest extends McpTestCase
 {
-    public function testViewerListIsTheEightReadTools(): void
+    public function testViewerListIsTheThirteenReadTools(): void
     {
         $projectId = $this->createProject('Viewer list');
         $viewerId = $this->createUser('list-viewer');
@@ -17,7 +17,7 @@ class McpGatewayEnforcementTest extends McpTestCase
 
         $names = $this->toolNamesFrom($this->mcpRequest($viewerId, 'tools/list'));
         $this->assertSame($this->readToolNames(), $names);
-        $this->assertCount(8, $names);
+        $this->assertCount(13, $names);
 
         $uris = array_column($this->mcpRequest($viewerId, 'resources/list')['result']['resources'], 'uri');
         $this->assertSame(['kanboard://projects', 'kanboard://users'], $uris);
@@ -55,7 +55,7 @@ class McpGatewayEnforcementTest extends McpTestCase
         $this->assertSame($expected, $names);
         $this->assertNotContains('create_project', $names);
         $this->assertContains('create_column', $names);
-        $this->assertCount(25, $names);
+        $this->assertCount(35, $names);
     }
 
     public function testAppManagerWithoutMembershipSeesReadsPlusCreateProject(): void
@@ -68,17 +68,17 @@ class McpGatewayEnforcementTest extends McpTestCase
         $this->assertNotContains('create_column', $names);
         $this->assertNotContains('create_task', $names);
         $this->assertContains('create_project', $names);
-        $this->assertCount(9, $names);
+        $this->assertCount(14, $names);
     }
 
-    public function testAppAdminIncludesAll26WhenGrantsAreEnabled(): void
+    public function testAppAdminIncludesAll36WhenGrantsAreEnabled(): void
     {
         $adminId = $this->adminId();
         $this->enableEveryCatalogEndpoint($adminId);
 
         $names = $this->toolNamesFrom($this->mcpRequest($adminId, 'tools/list'));
         $this->assertSame($this->allToolNames(), $names);
-        $this->assertCount(26, $names);
+        $this->assertCount(36, $names);
     }
 
     public function testFreshAdminListShowsReadsUntilWritesAreEnabled(): void
@@ -163,7 +163,7 @@ class McpGatewayEnforcementTest extends McpTestCase
         };
         $this->replaceGateway($gateway);
 
-        $this->assertCount(26, $this->toolNamesFrom($this->mcpRequest($adminId, 'tools/list')));
+        $this->assertCount(36, $this->toolNamesFrom($this->mcpRequest($adminId, 'tools/list')));
         $this->assertSame(1, $gateway->lookups);
     }
 
@@ -347,6 +347,16 @@ class McpGatewayEnforcementTest extends McpTestCase
             'add_task_comment',
             'get_users',
             'get_task_comments',
+            'get_subtasks',
+            'get_subtask',
+            'create_subtask',
+            'update_subtask',
+            'delete_subtask',
+            'get_task_files',
+            'get_task_file',
+            'download_task_file',
+            'create_task_file',
+            'delete_task_file',
             'create_column',
             'update_column',
             'delete_column',
@@ -374,6 +384,11 @@ class McpGatewayEnforcementTest extends McpTestCase
             'get_task_details',
             'get_users',
             'get_task_comments',
+            'get_subtasks',
+            'get_subtask',
+            'get_task_files',
+            'get_task_file',
+            'download_task_file',
             'get_categories',
             'get_swimlanes',
         ];
@@ -392,6 +407,11 @@ class McpGatewayEnforcementTest extends McpTestCase
             'assign_task',
             'set_task_due_date',
             'add_task_comment',
+            'create_subtask',
+            'update_subtask',
+            'delete_subtask',
+            'create_task_file',
+            'delete_task_file',
         ];
     }
 

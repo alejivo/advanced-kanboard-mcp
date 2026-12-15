@@ -16,7 +16,7 @@ The guide is published at <https://alejivo.github.io/advanced-kanboard-mcp/>.
 | [About](docs/about.md) | Agents, granular board access, and the plugin that will use this one |
 | [Installation](docs/installation.md) | Install the zip and generate a token |
 | [Clients](docs/clients.md) | Cursor, Claude, and bearer-token configuration |
-| [Tools](docs/tools/index.md) | The 26 tools and two resources |
+| [Tools](docs/tools/index.md) | The 36 tools and two resources |
 | [Security](docs/security.md) | Tokens, roles, and transport |
 | [Endpoint gateway](docs/gateway.md) | Per-user tool toggles |
 | [Specifications](docs/specifications.md) | Versions and the HTTP endpoint |

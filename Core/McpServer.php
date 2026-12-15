@@ -4,9 +4,12 @@ declare(strict_types=1);
 namespace Kanboard\Plugin\AdvancedModelContextProtocol\Core;
 
 use Kanboard\Core\Base;
+use Kanboard\Core\ObjectStorage\ObjectStorageException;
 use Kanboard\Core\Security\Role;
 use Kanboard\Model\ColumnModel;
+use Kanboard\Model\SubtaskModel;
 use Kanboard\Model\SwimlaneModel;
+use Kanboard\Model\TaskFileModel;
 use Kanboard\Model\TaskModel;
 use Kanboard\Plugin\AdvancedModelContextProtocol\Model\McpEndpointGatewayModel;
 use InvalidArgumentException;
@@ -134,7 +137,7 @@ class McpServer extends Base
                     'version'     => '1.2.2',
                     'description' => 'Kanboard project-management tools and resources via MCP.',
                 ],
-                'instructions' => 'Use the available Kanboard tools to manage projects, tasks, columns, categories, and swimlanes. You can only see and modify boards you have access to.',
+                'instructions' => 'Use the available Kanboard tools to manage projects, tasks, subtasks, task files, columns, categories, and swimlanes. You can only see and modify boards you have access to.',
             ],
         ];
     }
@@ -309,6 +312,132 @@ class McpServer extends Base
                     'type'       => 'object',
                     'properties' => ['task_id' => ['type' => 'integer', 'description' => 'Task ID']],
                     'required'   => ['task_id'],
+                ],
+            ],
+            [
+                'name'        => 'get_subtasks',
+                'description' => 'List subtasks for a task',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => ['task_id' => ['type' => 'integer', 'description' => 'Task ID']],
+                    'required'   => ['task_id'],
+                ],
+            ],
+            [
+                'name'        => 'get_subtask',
+                'description' => 'Get one subtask',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => ['subtask_id' => ['type' => 'integer', 'description' => 'Subtask ID']],
+                    'required'   => ['subtask_id'],
+                ],
+            ],
+            [
+                'name'        => 'create_subtask',
+                'description' => 'Create a subtask on a task',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'task_id'        => ['type' => 'integer', 'description' => 'Task ID'],
+                        'title'          => ['type' => 'string',  'description' => 'Subtask title'],
+                        'user_id'        => ['type' => 'integer', 'description' => 'Assignee user ID (0 or omit for unassigned)'],
+                        'time_estimated' => ['type' => 'number',  'description' => 'Estimated time'],
+                        'time_spent'     => ['type' => 'number',  'description' => 'Time spent'],
+                        'status'         => [
+                            'type'        => 'integer',
+                            'description' => 'Status (0 todo, 1 in progress, 2 done)',
+                            'enum'        => [
+                                SubtaskModel::STATUS_TODO,
+                                SubtaskModel::STATUS_INPROGRESS,
+                                SubtaskModel::STATUS_DONE,
+                            ],
+                        ],
+                    ],
+                    'required' => ['task_id', 'title'],
+                ],
+            ],
+            [
+                'name'        => 'update_subtask',
+                'description' => 'Update a subtask',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'subtask_id'     => ['type' => 'integer', 'description' => 'Subtask ID'],
+                        'task_id'        => ['type' => 'integer', 'description' => 'Move the subtask to this task ID'],
+                        'title'          => ['type' => 'string',  'description' => 'Subtask title'],
+                        'user_id'        => ['type' => 'integer', 'description' => 'Assignee user ID (0 to unassign)'],
+                        'time_estimated' => ['type' => 'number',  'description' => 'Estimated time'],
+                        'time_spent'     => ['type' => 'number',  'description' => 'Time spent'],
+                        'status'         => [
+                            'type'        => 'integer',
+                            'description' => 'Status (0 todo, 1 in progress, 2 done)',
+                            'enum'        => [
+                                SubtaskModel::STATUS_TODO,
+                                SubtaskModel::STATUS_INPROGRESS,
+                                SubtaskModel::STATUS_DONE,
+                            ],
+                        ],
+                        'position'       => ['type' => 'integer', 'description' => 'Position among the task subtasks'],
+                    ],
+                    'required' => ['subtask_id'],
+                ],
+            ],
+            [
+                'name'        => 'delete_subtask',
+                'description' => 'Delete a subtask',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => ['subtask_id' => ['type' => 'integer', 'description' => 'Subtask ID']],
+                    'required'   => ['subtask_id'],
+                ],
+            ],
+            [
+                'name'        => 'get_task_files',
+                'description' => 'List files attached to a task',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => ['task_id' => ['type' => 'integer', 'description' => 'Task ID']],
+                    'required'   => ['task_id'],
+                ],
+            ],
+            [
+                'name'        => 'get_task_file',
+                'description' => 'Get metadata for one task file',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => ['file_id' => ['type' => 'integer', 'description' => 'File ID']],
+                    'required'   => ['file_id'],
+                ],
+            ],
+            [
+                'name'        => 'download_task_file',
+                'description' => 'Download a task file as base64',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => ['file_id' => ['type' => 'integer', 'description' => 'File ID']],
+                    'required'   => ['file_id'],
+                ],
+            ],
+            [
+                'name'        => 'create_task_file',
+                'description' => 'Attach a base64-encoded file to a task',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => [
+                        'task_id'  => ['type' => 'integer', 'description' => 'Task ID'],
+                        'filename' => ['type' => 'string',  'description' => 'Original filename'],
+                        'blob'     => ['type' => 'string',  'description' => 'Base64-encoded file contents'],
+                    ],
+                    'required' => ['task_id', 'filename', 'blob'],
+                ],
+            ],
+            [
+                'name'        => 'delete_task_file',
+                'description' => 'Delete a task file',
+                'inputSchema' => [
+                    'type'       => 'object',
+                    'properties' => ['file_id' => ['type' => 'integer', 'description' => 'File ID']],
+                    'required'   => ['file_id'],
                 ],
             ],
             // Column management (project manager only)
@@ -1097,6 +1226,356 @@ class McpServer extends Base
                 return $this->createSuccessResponse(array_values($swimlanes), $id);
 
             // ----------------------------------------------------------------
+            case 'get_subtasks':
+                $taskId = $this->requirePositiveInt($args, 'task_id', $id);
+                if ($taskId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: task_id must be a positive integer', $id);
+                }
+
+                if ($this->access->authorizeTask($taskId) === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $subtasks = [];
+                foreach ($this->container['subtaskModel']->getAll($taskId) as $subtask) {
+                    $subtasks[] = $this->visibleSubtask($subtask);
+                }
+                return $this->createSuccessResponse($subtasks, $id);
+
+            // ----------------------------------------------------------------
+            case 'get_subtask':
+                $subtaskId = $this->requirePositiveInt($args, 'subtask_id', $id);
+                if ($subtaskId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: subtask_id must be a positive integer', $id);
+                }
+
+                if ($this->access->authorizeSubtask($subtaskId) === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $subtask = $this->container['subtaskModel']->getByIdWithDetails($subtaskId);
+                if (empty($subtask)) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                return $this->createSuccessResponse($this->visibleSubtask($subtask), $id);
+
+            // ----------------------------------------------------------------
+            case 'create_subtask':
+                $taskId = $this->requirePositiveInt($args, 'task_id', $id);
+                if ($taskId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: task_id must be a positive integer', $id);
+                }
+
+                if (!isset($args['title']) || !is_string($args['title']) || trim($args['title']) === '') {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: title must be a non-empty string', $id);
+                }
+
+                $task = $this->access->authorizeTask($taskId);
+                if ($task === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                if (!$this->access->canUpdateTask($task)) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $values = [
+                    'task_id' => $taskId,
+                    'title'   => trim($args['title']),
+                ];
+
+                [$assigneeId, $assigneeError] = $this->resolveOptionalSubtaskAssignee($args, (int) $task['project_id'], $id);
+                if ($assigneeError !== null) {
+                    return $assigneeError;
+                }
+                if ($assigneeId !== null) {
+                    $values['user_id'] = $assigneeId;
+                }
+
+                [$status, $statusError] = $this->resolveOptionalSubtaskStatus($args, $id);
+                if ($statusError !== null) {
+                    return $statusError;
+                }
+                if ($status !== null) {
+                    $values['status'] = $status;
+                }
+
+                [$timeEstimated, $timeEstimatedError] = $this->resolveOptionalNonNegativeNumber($args, 'time_estimated', $id);
+                if ($timeEstimatedError !== null) {
+                    return $timeEstimatedError;
+                }
+                if ($timeEstimated !== null) {
+                    $values['time_estimated'] = $timeEstimated;
+                }
+
+                [$timeSpent, $timeSpentError] = $this->resolveOptionalNonNegativeNumber($args, 'time_spent', $id);
+                if ($timeSpentError !== null) {
+                    return $timeSpentError;
+                }
+                if ($timeSpent !== null) {
+                    $values['time_spent'] = $timeSpent;
+                }
+
+                [$valid] = $this->container['subtaskValidator']->validateCreation($values);
+                if (!$valid) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: subtask could not be validated', $id);
+                }
+
+                $subtaskId = $this->container['subtaskModel']->create($values);
+                if ($subtaskId === false || (int) $subtaskId <= 0) {
+                    return $this->createToolExecutionErrorResponse('Could not create subtask', $id);
+                }
+
+                return $this->createSuccessResponse(['subtask_id' => (int) $subtaskId], $id);
+
+            // ----------------------------------------------------------------
+            case 'update_subtask':
+                $subtaskId = $this->requirePositiveInt($args, 'subtask_id', $id);
+                if ($subtaskId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: subtask_id must be a positive integer', $id);
+                }
+
+                $subtask = $this->access->authorizeSubtask($subtaskId);
+                if ($subtask === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $currentTask = $this->access->authorizeTask((int) $subtask['task_id']);
+                if ($currentTask === null || !$this->access->canUpdateTask($currentTask)) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $values = [
+                    'id'      => $subtaskId,
+                    'task_id' => (int) $subtask['task_id'],
+                ];
+                $targetTask = $currentTask;
+
+                if (array_key_exists('task_id', $args)) {
+                    $targetTaskId = $this->requirePositiveInt($args, 'task_id', $id);
+                    if ($targetTaskId === null) {
+                        return $this->createToolExecutionErrorResponse('Invalid arguments: task_id must be a positive integer', $id);
+                    }
+
+                    $targetTask = $this->access->authorizeTask($targetTaskId);
+                    if ($targetTask === null || !$this->access->canUpdateTask($targetTask)) {
+                        return $this->forbiddenResponse($id);
+                    }
+                    $values['task_id'] = $targetTaskId;
+                }
+
+                if (array_key_exists('title', $args)) {
+                    if (!is_string($args['title']) || trim($args['title']) === '') {
+                        return $this->createToolExecutionErrorResponse('Invalid arguments: title must be a non-empty string', $id);
+                    }
+                    $values['title'] = trim($args['title']);
+                }
+
+                [$assigneeId, $assigneeError] = $this->resolveOptionalSubtaskAssignee($args, (int) $targetTask['project_id'], $id);
+                if ($assigneeError !== null) {
+                    return $assigneeError;
+                }
+                if ($assigneeId !== null) {
+                    $values['user_id'] = $assigneeId;
+                }
+
+                [$status, $statusError] = $this->resolveOptionalSubtaskStatus($args, $id);
+                if ($statusError !== null) {
+                    return $statusError;
+                }
+                if ($status !== null) {
+                    $values['status'] = $status;
+                }
+
+                [$timeEstimated, $timeEstimatedError] = $this->resolveOptionalNonNegativeNumber($args, 'time_estimated', $id);
+                if ($timeEstimatedError !== null) {
+                    return $timeEstimatedError;
+                }
+                if ($timeEstimated !== null) {
+                    $values['time_estimated'] = $timeEstimated;
+                }
+
+                [$timeSpent, $timeSpentError] = $this->resolveOptionalNonNegativeNumber($args, 'time_spent', $id);
+                if ($timeSpentError !== null) {
+                    return $timeSpentError;
+                }
+                if ($timeSpent !== null) {
+                    $values['time_spent'] = $timeSpent;
+                }
+
+                if (array_key_exists('position', $args)) {
+                    $position = $this->requirePositiveInt($args, 'position', $id);
+                    if ($position === null) {
+                        return $this->createToolExecutionErrorResponse('Invalid arguments: position must be a positive integer', $id);
+                    }
+                    $values['position'] = $position;
+                }
+
+                [$valid] = $this->container['subtaskValidator']->validateApiModification($values);
+                if (!$valid) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: subtask could not be validated', $id);
+                }
+
+                $ok = $this->container['subtaskModel']->update($values);
+                return $this->createSuccessResponse(['success' => $ok], $id);
+
+            // ----------------------------------------------------------------
+            case 'delete_subtask':
+                $subtaskId = $this->requirePositiveInt($args, 'subtask_id', $id);
+                if ($subtaskId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: subtask_id must be a positive integer', $id);
+                }
+
+                $subtask = $this->access->authorizeSubtask($subtaskId);
+                if ($subtask === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $task = $this->access->authorizeTask((int) $subtask['task_id']);
+                if ($task === null || !$this->access->canUpdateTask($task)) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $ok = $this->container['subtaskModel']->remove($subtaskId);
+                return $this->createSuccessResponse(['success' => $ok], $id);
+
+            // ----------------------------------------------------------------
+            case 'get_task_files':
+                $taskId = $this->requirePositiveInt($args, 'task_id', $id);
+                if ($taskId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: task_id must be a positive integer', $id);
+                }
+
+                if ($this->access->authorizeTask($taskId) === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $files = [];
+                foreach ($this->container['taskFileModel']->getAll($taskId) as $file) {
+                    $files[] = $this->visibleTaskFile($file);
+                }
+                return $this->createSuccessResponse($files, $id);
+
+            // ----------------------------------------------------------------
+            case 'get_task_file':
+                $fileId = $this->requirePositiveInt($args, 'file_id', $id);
+                if ($fileId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: file_id must be a positive integer', $id);
+                }
+
+                $file = $this->access->authorizeTaskFile($fileId);
+                if ($file === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                // Re-read through getAll join so username and user_name are present.
+                $enriched = null;
+                foreach ($this->container['taskFileModel']->getAll((int) $file['task_id']) as $row) {
+                    if ((int) $row['id'] === $fileId) {
+                        $enriched = $row;
+                        break;
+                    }
+                }
+                if ($enriched === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                return $this->createSuccessResponse($this->visibleTaskFile($enriched), $id);
+
+            // ----------------------------------------------------------------
+            case 'download_task_file':
+                $fileId = $this->requirePositiveInt($args, 'file_id', $id);
+                if ($fileId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: file_id must be a positive integer', $id);
+                }
+
+                $file = $this->access->authorizeTaskFile($fileId);
+                if ($file === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                try {
+                    $blob = base64_encode($this->container['objectStorage']->get($file['path']));
+                } catch (ObjectStorageException $exception) {
+                    $this->logThrowable(sprintf('Task file download failed for file %d', $fileId), $exception);
+                    return $this->createToolExecutionErrorResponse('Could not download task file', $id);
+                }
+
+                return $this->createSuccessResponse([
+                    'filename' => (string) $file['name'],
+                    'blob'     => $blob,
+                ], $id);
+
+            // ----------------------------------------------------------------
+            case 'create_task_file':
+                $taskId = $this->requirePositiveInt($args, 'task_id', $id);
+                if ($taskId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: task_id must be a positive integer', $id);
+                }
+
+                if (!isset($args['filename']) || !is_string($args['filename']) || trim($args['filename']) === '') {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: filename must be a non-empty string', $id);
+                }
+
+                $filename = trim($args['filename']);
+                if (strpbrk($filename, "/\\\0") !== false) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: filename must not contain path separators or null bytes', $id);
+                }
+
+                if (!isset($args['blob']) || !is_string($args['blob']) || $args['blob'] === '') {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: blob must be a non-empty string', $id);
+                }
+
+                $task = $this->access->authorizeTask($taskId);
+                if ($task === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                if (!$this->access->canUpdateTask($task)) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                try {
+                    $fileId = $this->container['taskFileModel']->uploadContent($taskId, $filename, $args['blob']);
+                } catch (ObjectStorageException $exception) {
+                    $this->logThrowable(sprintf('Task file upload failed for task %d', $taskId), $exception);
+                    return $this->createToolExecutionErrorResponse('Could not create task file', $id);
+                }
+
+                if ($fileId === false || (int) $fileId <= 0) {
+                    return $this->createToolExecutionErrorResponse('Could not create task file', $id);
+                }
+
+                // uploadContent records the browser session user. Attribute the
+                // file to the token owner on this session-less endpoint.
+                $this->container['db']->table(TaskFileModel::TABLE)
+                    ->eq('id', (int) $fileId)
+                    ->update(['user_id' => $this->userId]);
+
+                return $this->createSuccessResponse(['file_id' => (int) $fileId], $id);
+
+            // ----------------------------------------------------------------
+            case 'delete_task_file':
+                $fileId = $this->requirePositiveInt($args, 'file_id', $id);
+                if ($fileId === null) {
+                    return $this->createToolExecutionErrorResponse('Invalid arguments: file_id must be a positive integer', $id);
+                }
+
+                $file = $this->access->authorizeTaskFile($fileId);
+                if ($file === null) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $task = $this->access->authorizeTask((int) $file['task_id']);
+                if ($task === null || !$this->access->canUpdateTask($task)) {
+                    return $this->forbiddenResponse($id);
+                }
+
+                $ok = $this->container['taskFileModel']->remove($fileId);
+                return $this->createSuccessResponse(['success' => $ok], $id);
+
+            // ----------------------------------------------------------------
             default:
                 return $this->errorResponse(-32602, 'Unknown tool: ' . $toolName, $id);
         }
@@ -1309,6 +1788,54 @@ class McpServer extends Base
         }
 
         return array_values($visible);
+    }
+
+    /**
+     * Subtask fields safe to return over MCP.
+     * Timer fields come from the browser session and are omitted here.
+     *
+     * @param array<string,mixed> $subtask
+     * @return array{id:int,task_id:int,title:string,user_id:int,username:string,name:string,status:int,status_name:string,time_estimated:float|int|string,time_spent:float|int|string,position:int}
+     */
+    private function visibleSubtask(array $subtask): array
+    {
+        $status = (int) ($subtask['status'] ?? SubtaskModel::STATUS_TODO);
+        $statusNames = $this->container['subtaskModel']->getStatusList();
+
+        return [
+            'id'             => (int) ($subtask['id'] ?? 0),
+            'task_id'        => (int) ($subtask['task_id'] ?? 0),
+            'title'          => (string) ($subtask['title'] ?? ''),
+            'user_id'        => (int) ($subtask['user_id'] ?? 0),
+            'username'       => (string) ($subtask['username'] ?? ''),
+            'name'           => (string) ($subtask['name'] ?? ''),
+            'status'         => $status,
+            'status_name'    => (string) ($subtask['status_name'] ?? ($statusNames[$status] ?? '')),
+            'time_estimated' => $subtask['time_estimated'] ?? 0,
+            'time_spent'     => $subtask['time_spent'] ?? 0,
+            'position'       => (int) ($subtask['position'] ?? 0),
+        ];
+    }
+
+    /**
+     * Task-file metadata without storage path or etag.
+     *
+     * @param array<string,mixed> $file
+     * @return array{id:int,task_id:int,name:string,size:int,is_image:int,date:int,user_id:int,username:string,user_name:string}
+     */
+    private function visibleTaskFile(array $file): array
+    {
+        return [
+            'id'        => (int) ($file['id'] ?? 0),
+            'task_id'   => (int) ($file['task_id'] ?? 0),
+            'name'      => (string) ($file['name'] ?? ''),
+            'size'      => (int) ($file['size'] ?? 0),
+            'is_image'  => (int) ($file['is_image'] ?? 0),
+            'date'      => (int) ($file['date'] ?? 0),
+            'user_id'   => (int) ($file['user_id'] ?? 0),
+            'username'  => (string) ($file['username'] ?? ''),
+            'user_name' => (string) ($file['user_name'] ?? ''),
+        ];
     }
 
     // -----------------------------------------------------------------------
@@ -1580,6 +2107,104 @@ class McpServer extends Base
         }
 
         return [$swimlaneId, null];
+    }
+
+    /**
+     * Optional subtask assignee. Omitted means leave unset; 0 means unassigned.
+     *
+     * @param array<string,mixed> $args
+     * @return array{0:int|null,1:array<string,mixed>|null}
+     */
+    private function resolveOptionalSubtaskAssignee(array $args, int $projectId, int|string|null $id): array
+    {
+        if (!array_key_exists('user_id', $args)) {
+            return [null, null];
+        }
+
+        if (is_int($args['user_id']) && $args['user_id'] === 0) {
+            return [0, null];
+        }
+        if (is_string($args['user_id']) && trim($args['user_id']) === '0') {
+            return [0, null];
+        }
+
+        $userId = $this->requirePositiveInt($args, 'user_id', $id);
+        if ($userId === null) {
+            return [null, $this->createToolExecutionErrorResponse('Invalid arguments: user_id must be a non-negative integer', $id)];
+        }
+
+        $assignable = $this->container['projectUserRoleModel']->getAssignableUsers($projectId);
+        if (!array_key_exists($userId, $assignable)) {
+            return [null, $this->createToolExecutionErrorResponse('User is not an assignable member of this project', $id)];
+        }
+
+        return [$userId, null];
+    }
+
+    /**
+     * Optional subtask status: 0 todo, 1 in progress, 2 done.
+     *
+     * @param array<string,mixed> $args
+     * @return array{0:int|null,1:array<string,mixed>|null}
+     */
+    private function resolveOptionalSubtaskStatus(array $args, int|string|null $id): array
+    {
+        if (!array_key_exists('status', $args)) {
+            return [null, null];
+        }
+
+        $status = filter_var($args['status'], FILTER_VALIDATE_INT);
+        if ($status === false || !in_array($status, [
+            SubtaskModel::STATUS_TODO,
+            SubtaskModel::STATUS_INPROGRESS,
+            SubtaskModel::STATUS_DONE,
+        ], true)) {
+            return [null, $this->createToolExecutionErrorResponse('Invalid arguments: status must be 0, 1, or 2', $id)];
+        }
+
+        return [(int) $status, null];
+    }
+
+    /**
+     * Optional non-negative number (int or float).
+     *
+     * @param array<string,mixed> $args
+     * @return array{0:int|float|null,1:array<string,mixed>|null}
+     */
+    private function resolveOptionalNonNegativeNumber(array $args, string $key, int|string|null $id): array
+    {
+        if (!array_key_exists($key, $args)) {
+            return [null, null];
+        }
+
+        $value = $args[$key];
+        if (is_int($value) || is_float($value)) {
+            if ($value < 0) {
+                return [null, $this->createToolExecutionErrorResponse(
+                    sprintf('Invalid arguments: %s must be a non-negative number', $key),
+                    $id
+                )];
+            }
+
+            return [$value, null];
+        }
+
+        if (is_string($value) && is_numeric(trim($value))) {
+            $number = str_contains(trim($value), '.') ? (float) $value : (int) $value;
+            if ($number < 0) {
+                return [null, $this->createToolExecutionErrorResponse(
+                    sprintf('Invalid arguments: %s must be a non-negative number', $key),
+                    $id
+                )];
+            }
+
+            return [$number, null];
+        }
+
+        return [null, $this->createToolExecutionErrorResponse(
+            sprintf('Invalid arguments: %s must be a non-negative number', $key),
+            $id
+        )];
     }
 
     private function filterPositiveInteger(mixed $value): ?int

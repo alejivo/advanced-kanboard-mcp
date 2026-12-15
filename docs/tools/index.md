@@ -3,12 +3,12 @@ title: Tools
 nav_order: 5
 has_children: true
 has_toc: false
-description: Twenty-six MCP tools and two resources for Kanboard.
+description: Thirty-six MCP tools and two resources for Kanboard.
 ---
 
 # Tools
 
-The plugin exposes 26 tools and two resources. A tool appears for a user only when their Kanboard role allows it and their [endpoint gateway]({% link gateway.md %}) has it switched on.
+The plugin exposes 36 tools and two resources. A tool appears for a user only when their Kanboard role allows it and their [endpoint gateway]({% link gateway.md %}) has it switched on.
 
 | Group | Tools | Who can change data |
 | --- | --- | --- |
@@ -17,6 +17,8 @@ The plugin exposes 26 tools and two resources. A tool appears for a user only wh
 | [Categories]({% link tools/categories.md %}) | 4 | Project managers. Listing is available to readers. |
 | [Swimlanes]({% link tools/swimlanes.md %}) | 4 | Project managers. Listing is available to readers. |
 | [Users and assignment]({% link tools/users.md %}) | 5 | Members assign, comment, and set due dates. Listing follows who you can see. |
+| [Subtasks]({% link tools/subtasks.md %}) | 5 | Members create, update, and delete subtasks on tasks they can update. Listing is available to readers. |
+| [Task files]({% link tools/files.md %}) | 5 | Members upload and delete attachments on tasks they can update. Listing and download are available to readers. |
 
 ## Resources
 

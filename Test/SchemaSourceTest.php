@@ -18,11 +18,14 @@ class SchemaSourceTest extends McpTestCase
         foreach ($insertSql as $filename => $sql) {
             $source = file_get_contents(dirname(__DIR__) . '/Schema/' . $filename);
             $this->assertIsString($source);
-            $this->assertStringContainsString('const VERSION = 6;', $source);
+            $this->assertStringContainsString('const VERSION = 7;', $source);
             $this->assertStringContainsString('function version_3', $source);
             $this->assertStringContainsString('function version_4', $source);
             $this->assertStringContainsString('function version_5', $source);
             $this->assertStringContainsString('function version_6', $source);
+            $this->assertStringContainsString('function version_7', $source);
+            $this->assertStringContainsString('mcp_opt_out_new_read_grants', $source);
+            $this->assertStringContainsString('download_task_file', $source);
             $this->assertStringContainsString('expires_at', $source);
             $this->assertStringContainsString('mcp_endpoint_grants', $source);
             $this->assertStringContainsString('McpCatalog.php', $source);
@@ -44,11 +47,11 @@ class SchemaSourceTest extends McpTestCase
 
     public function testLoadSchemaReachesVersion4AndExistingTokenStillAuthenticates(): void
     {
-        $this->assertSame(6, \Kanboard\Plugin\AdvancedModelContextProtocol\Schema\VERSION);
-        $this->assertTrue(function_exists('\Kanboard\Plugin\AdvancedModelContextProtocol\Schema\version_6'));
+        $this->assertSame(7, \Kanboard\Plugin\AdvancedModelContextProtocol\Schema\VERSION);
+        $this->assertTrue(function_exists('\Kanboard\Plugin\AdvancedModelContextProtocol\Schema\version_7'));
 
         $schema = new SchemaHandler($this->container);
-        $this->assertSame(6, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
+        $this->assertSame(7, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
 
         $userId = $this->createUser('schema-auth-user');
         $plain = $this->container['mcpTokenModel']->regenerateForUser($userId);
@@ -56,7 +59,7 @@ class SchemaSourceTest extends McpTestCase
 
         $schema->loadSchema('AdvancedModelContextProtocol');
 
-        $this->assertSame(6, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
+        $this->assertSame(7, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
         $this->assertSame(
             $hash,
             $this->container['db']->table(McpTokenModel::TABLE)->eq('user_id', $userId)->findOneColumn('token')
@@ -73,17 +76,17 @@ class SchemaSourceTest extends McpTestCase
         $versions = $this->container['db']->table(SchemaHandler::TABLE_SCHEMA);
         $this->assertTrue($versions->insert([
             'plugin' => 'modelcontextprotocol',
-            'version' => 6,
+            'version' => 7,
         ]));
         $versions->eq('plugin', 'advancedmodelcontextprotocol')->remove();
 
         $schema = new SchemaHandler($this->container);
-        $this->assertSame(6, $schema->getSchemaVersion('ModelContextProtocol'));
+        $this->assertSame(7, $schema->getSchemaVersion('ModelContextProtocol'));
         $this->assertSame(0, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
 
         $schema->loadSchema('AdvancedModelContextProtocol');
 
-        $this->assertSame(6, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
+        $this->assertSame(7, $schema->getSchemaVersion('AdvancedModelContextProtocol'));
         $this->assertSame(
             $hash,
             $this->container['db']->table(McpTokenModel::TABLE)->eq('user_id', $userId)->findOneColumn('token')
