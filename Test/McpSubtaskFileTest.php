@@ -10,33 +10,16 @@ use Kanboard\Model\TaskFileModel;
 
 class McpSubtaskFileTest extends McpTestCase
 {
-    private ?string $objectStorageDir = null;
-
-    protected function tearDown(): void
-    {
-        if ($this->objectStorageDir !== null && is_dir($this->objectStorageDir)) {
-            $files = new RecursiveIteratorIterator(
-                new RecursiveDirectoryIterator($this->objectStorageDir, FilesystemIterator::SKIP_DOTS),
-                RecursiveIteratorIterator::CHILD_FIRST
-            );
-            foreach ($files as $file) {
-                $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
-            }
-            rmdir($this->objectStorageDir);
-            $this->objectStorageDir = null;
-        }
-
-        parent::tearDown();
-    }
-
     /**
      * Kanboard's unit Base mocks put/remove on objectStorage. File round-trips need a real store.
+     * The directory is left under sys_get_temp_dir(); tests must not unlink iterator paths
+     * (Semgrep php.lang.security.unlink-use).
      */
     private function useRealObjectStorage(): void
     {
-        $this->objectStorageDir = sys_get_temp_dir() . '/kanboard-mcp-files-' . uniqid('', true);
-        $this->assertTrue(mkdir($this->objectStorageDir, 0777, true));
-        $this->container['objectStorage'] = new FileStorage($this->objectStorageDir);
+        $dir = sys_get_temp_dir() . '/kanboard-mcp-files-' . uniqid('', true);
+        $this->assertTrue(mkdir($dir, 0777, true));
+        $this->container['objectStorage'] = new FileStorage($dir);
     }
 
     public function testMemberCreatesUpdatesAndDeletesSubtask(): void
