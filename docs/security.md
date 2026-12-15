@@ -28,9 +28,9 @@ Every tool call is checked against the token user's Kanboard permissions.
 
 | Role | What the token grants |
 | --- | --- |
-| Project viewer | Read-only: `get_projects`, `get_tasks`, `get_task_details`, `get_columns`, `get_categories`, `get_swimlanes`, `get_task_comments`, `get_users`, and the two read resources. |
-| Project member | Viewer rights, plus task create, update, move, comment, assign, and due date. Delete only tasks they created. |
-| Custom project role | The same task access as a member, minus that role's Kanboard restrictions. Its column move restrictions are enforced on task moves. |
+| Project viewer | Read-only: `get_projects`, `get_tasks`, `get_task_details`, `get_columns`, `get_categories`, `get_swimlanes`, `get_task_comments`, `get_users`, `get_subtasks`, `get_subtask`, `get_task_files`, `get_task_file`, `download_task_file`, and the two read resources. |
+| Project member | Viewer rights, plus task create, update, move, comment, assign, due date, subtasks, and task files. Delete only tasks they created. |
+| Custom project role | The same task access as a member, minus that role's Kanboard restrictions. Its column move restrictions are enforced on task moves. Subtask and file writes follow `canUpdateTask`. |
 | Project manager | Member rights, plus delete any task, and full column, category, and swimlane changes. |
 | App manager | Can `create_project`. Project access follows normal membership. Board tools stay unavailable unless they are also a project manager or an app admin. |
 | App admin | Project manager on every active project. Also `create_project` and `get_users` across all users. |
@@ -44,6 +44,8 @@ Object ids from another user's projects return a generic `Forbidden` error, so a
 - `get_projects` and `kanboard://projects` return only the boards the token user can see. The project public-access token is omitted.
 - `get_users` and `kanboard://users` return only `id`, `username`, and `name`.
 - `get_task_comments` returns comment id, task id, user id, username, name, body, dates, and visibility. It does not return email or avatar path.
+- Subtask reads omit timer fields tied to the browser session.
+- Task-file metadata omits the storage path and etag.
 
 ## How the token is sent
 

@@ -32,11 +32,11 @@ The gateway lists an endpoint only when the role may use it and the user has ena
 
 | Role | Listed when enabled |
 | --- | --- |
-| Project viewer | The 8 read tools and the two read resources |
-| Project member | Viewer endpoints, plus task create, update, move, assign, due date, comment, and delete |
+| Project viewer | The 13 read tools and the two read resources |
+| Project member | Viewer endpoints, plus task create, update, move, assign, due date, comment, delete, subtasks, and task files |
 | Project manager | Member endpoints, plus board tools (columns, categories, swimlanes) |
-| App manager | The 8 read tools, the two read resources, and `create_project`. Board tools stay hidden unless they are also a project manager or an app admin. A project manager who is not an app manager does not get `create_project`. |
-| App admin | All 26 tools and both resources on their own token, once those endpoints are enabled |
+| App manager | The 13 read tools, the two read resources, and `create_project`. Board tools stay hidden unless they are also a project manager or an app admin. A project manager who is not an app manager does not get `create_project`. |
+| App admin | All 36 tools and both resources on their own token, once those endpoints are enabled |
 
 ## How clients see a change
 

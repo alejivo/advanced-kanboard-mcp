@@ -488,6 +488,44 @@ class McpAccess
     }
 
     /**
+     * Resolve a subtask and verify the token user can see its task's project.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function authorizeSubtask(int $subtaskId): ?array
+    {
+        $subtask = $this->container['subtaskModel']->getById($subtaskId);
+        if (empty($subtask)) {
+            return null;
+        }
+
+        if ($this->authorizeTask((int) $subtask['task_id']) === null) {
+            return null;
+        }
+
+        return $subtask;
+    }
+
+    /**
+     * Resolve a task file and verify the token user can see its task's project.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function authorizeTaskFile(int $fileId): ?array
+    {
+        $file = $this->container['taskFileModel']->getById($fileId);
+        if (empty($file)) {
+            return null;
+        }
+
+        if ($this->authorizeTask((int) $file['task_id']) === null) {
+            return null;
+        }
+
+        return $file;
+    }
+
+    /**
      * Return the project role for the token user on the given project.
      *
      * App-admins are treated as project managers everywhere.

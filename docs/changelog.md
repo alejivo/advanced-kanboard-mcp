@@ -6,6 +6,11 @@ description: Changes in each Advanced Kanboard MCP release.
 
 # Changelog
 
+## v1.2.8
+
+- **Subtasks.** `get_subtasks`, `get_subtask`, `create_subtask`, `update_subtask`, and `delete_subtask` manage task subtasks. Writes follow `canUpdateTask`.
+- **Task files.** `get_task_files`, `get_task_file`, `download_task_file`, `create_task_file`, and `delete_task_file` manage task attachments. Metadata omits storage paths. Uploads are attributed to the token user.
+
 ## v1.2.7
 
 - **Swimlane list.** `get_swimlanes` returns active swimlanes only. Set `include_inactive` to true to include disabled swimlanes.

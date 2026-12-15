@@ -24,7 +24,7 @@ The [videos]({% link videos.md %}) show the integrations page, a second user's t
 - Each Kanboard user has their own MCP token, limited to their own boards.
 - Each user turns on only the tools and resources their role allows. An admin does not edit another person's toggles.
 - Read, write, and board changes follow the user's real Kanboard project role.
-- Twenty-six tools cover projects, tasks, columns, categories, swimlanes, assignment, due dates, and comments.
+- Thirty-six tools cover projects, tasks, subtasks, task files, columns, categories, swimlanes, assignment, due dates, and comments.
 - The server uses JSON-RPC 2.0 and negotiates MCP up to version 2025-11-25.
 
 ## Requirements
