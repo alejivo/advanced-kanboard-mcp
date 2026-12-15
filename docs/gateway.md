@@ -23,6 +23,7 @@ An administrator viewing another profile does not see or edit that person's gate
 
 - Tokens that already existed when the instance was upgraded keep their write endpoints on. The schema backfill inserts `enabled=1` for every write-class catalog endpoint for each existing `mcp_tokens` user. Read endpoints stay on without inserted rows.
 - Tokens created after the upgrade start with reads on and writes off until that user saves the form. A missing grant row means the catalog default.
+- When new default-on read tools are added (schema version 7), users who already have any grant rows get `enabled=0` for those new names. That keeps a locked-down gateway from gaining tools such as `download_task_file` until the user turns them on. Users with no grant rows still follow the catalog default.
 
 A fresh app-admin token shows the read endpoints until writes are turned on. An admin whose token existed before the upgrade still sees writes, because the backfill left them enabled.
 

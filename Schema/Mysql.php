@@ -4,7 +4,7 @@ namespace Kanboard\Plugin\AdvancedModelContextProtocol\Schema;
 
 require_once __DIR__ . '/../Core/McpCatalog.php';
 
-const VERSION = 6;
+const VERSION = 7;
 
 function version_1($pdo)
 {
@@ -104,6 +104,24 @@ function version_6($pdo)
     version_5($pdo);
 }
 
+function version_7($pdo)
+{
+    version_6($pdo);
+
+    if (!mcp_mysql_table_exists($pdo, 'mcp_endpoint_grants')) {
+        return;
+    }
+
+    // Users who already saved the gateway have grant rows. Missing rows for
+    // newly catalogued default-on reads would turn those tools on. Opt them
+    // out so a locked-down token does not gain download_task_file and the
+    // other new reads without an explicit enable.
+    $insert = $pdo->prepare(
+        'INSERT IGNORE INTO mcp_endpoint_grants (user_id, endpoint, enabled) VALUES (:user_id, :endpoint, 0)'
+    );
+    mcp_opt_out_new_read_grants($pdo, $insert);
+}
+
 /**
  * Enable every write-class catalog endpoint for users who already have a token.
  * Names come from the catalog constant. user_id and endpoint are bound parameters.
@@ -123,6 +141,35 @@ function mcp_backfill_write_grants($pdo, $insert)
             $insert->execute([
                 ':user_id' => (int) $row['user_id'],
                 ':endpoint' => $endpoint['name'],
+            ]);
+        }
+    }
+}
+
+/**
+ * Insert enabled=0 for the v1.2.8 read tools for users who already have grants.
+ * Existing rows are left alone (INSERT IGNORE / OR IGNORE / ON CONFLICT).
+ */
+function mcp_opt_out_new_read_grants($pdo, $insert)
+{
+    $users = $pdo->query('SELECT DISTINCT user_id FROM mcp_endpoint_grants');
+    if ($users === false) {
+        return;
+    }
+
+    $endpoints = [
+        'get_subtasks',
+        'get_subtask',
+        'get_task_files',
+        'get_task_file',
+        'download_task_file',
+    ];
+
+    foreach ($users->fetchAll(\PDO::FETCH_ASSOC) as $row) {
+        foreach ($endpoints as $endpoint) {
+            $insert->execute([
+                ':user_id' => (int) $row['user_id'],
+                ':endpoint' => $endpoint,
             ]);
         }
     }

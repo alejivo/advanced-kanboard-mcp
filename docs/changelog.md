@@ -10,6 +10,7 @@ description: Changes in each Advanced Kanboard MCP release.
 
 - **Subtasks.** `get_subtasks`, `get_subtask`, `create_subtask`, `update_subtask`, and `delete_subtask` manage task subtasks. Writes follow `canUpdateTask`.
 - **Task files.** `get_task_files`, `get_task_file`, `download_task_file`, `create_task_file`, and `delete_task_file` manage task attachments. Metadata omits storage paths. Uploads are attributed to the token user.
+- **Gateway opt-out.** Schema version 7 inserts `enabled=0` for the five new read tools for users who already have grant rows, so a locked-down gateway does not gain `download_task_file` and the other new reads without an explicit enable. Fresh tokens with no grant rows still use the catalog defaults.
 
 ## v1.2.7
 
